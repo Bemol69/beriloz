@@ -1197,7 +1197,7 @@ func _comedor() -> void:
 	var ms := onf(Vector3(62.5, 0, sz - 0.25))
 	var mes2 := _sp("meson", ms, 0.0, true)
 	# (25-11 b) puertas del meson del comedor con lo que guardaba la cuadrilla
-	var ms_st := [[["porotos", Vector3(-0.95, 0.119, 0.0)], ["duraznos", Vector3(-0.82, 0.119, 0.04)]], [["leche", Vector3(-0.3, 0.119, 0.0)]], [], []]
+	var ms_st := [[["porotos", Vector3(-0.95, 0.119, 0.0)]], [], [], []]      # (30-11) pocas cosas
 	for i in 4:
 		var mdd := _openable(mes2, "puerta_%d" % i, "mueble", Vector3(0, 1.75 if i % 2 == 0 else -1.75, 0), "casillero_abre", "casillero_cierra", {"text": ""})
 		door_inter(mdd)
@@ -1209,7 +1209,7 @@ func _comedor() -> void:
 	# (25-11 b) el refrigerador del comedor se abre
 	door_inter(_openable(fr2, "puerta_baja", "refrigerador", Vector3(0, -1.6, 0), "casillero_abre", "casillero_cierra", {"text": ""}))
 	door_inter(_openable(fr2, "puerta_alta", "congelador", Vector3(0, -1.6, 0), "casillero_abre", "casillero_cierra", {"text": ""}))
-	for it in [["leche", Vector3(-0.15, 0.525, -0.17)], ["jugo", Vector3(0.05, 0.525, -0.16)], ["manzana", Vector3(0.15, 0.805, -0.15)], ["medialuna", Vector3(-0.05, 1.025, -0.14)]]:
+	for it in [["leche", Vector3(-0.15, 0.525, -0.17)], ["medialuna", Vector3(-0.05, 1.025, -0.14)]]:
 		level.stock_item(fr2, it[0], it[1], randf_range(-0.4, 0.4))
 	# enchufe industrial en el muro, alimentado por una canalizacion que baja del techo; de ahi los cables
 	var outlet := Vector3(61.2, fy + 1.15, sz + 0.02)

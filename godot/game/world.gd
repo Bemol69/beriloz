@@ -603,6 +603,9 @@ func _optimize_later() -> void:
 				dec += 1
 		elif n is Light3D and not (n is DirectionalLight3D):
 			var l := n as Light3D
+			# (30-11 b) sombra omni en dos paraboloides (2 pasadas) en vez del cubo (6 pasadas)
+			if l is OmniLight3D and l.shadow_enabled and not ("--sinopt" in args):
+				(l as OmniLight3D).omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 			if not l.distance_fade_enabled:
 				l.distance_fade_enabled = true
 				l.distance_fade_begin = 30.0
@@ -6805,7 +6808,15 @@ const OBRA_VIEWS := [
 	[Vector3(11.2, 1.7, -24.9), Vector3(13.4, 1.9, -25.2), "pas_nicho"],
 	[Vector3(11.3, 2.0, -26.5), Vector3(12.8, 2.75, -24.7), "pas_nicho_cielo"],
 	[Vector3(9.6, 1.6, -21.5), Vector3(10.4, 2.8, -19.0), "pas_danada"],
-	[Vector3(10.6, 1.6, -27.6), Vector3(8.8, 2.6, -26.0), "pas_telefono"]]
+	[Vector3(10.6, 1.6, -27.6), Vector3(8.8, 2.6, -26.0), "pas_telefono"],
+	[Vector3(10.3, 1.1, -19.5), Vector3(11.5, 2.5, -16.8), "pas_corte"],
+	[Vector3(10.3, 1.4, -21.5), Vector3(10.3, 3.0, -19.0), "pas_cordon"],
+	[Vector3(10.4, 2.5, -19.2), Vector3(11.5, 2.3, -16.6), "pas_rep"],
+	[Vector3(11.0, 3.05, -19.3), Vector3(11.5, 2.25, -16.2), "cab_dano"],
+	[Vector3(10.9, 2.1, -4.0), Vector3(11.5, 2.6, -2.3), "cab_fin"],
+	[Vector3(9.8, 2.5, -30.2), Vector3(10.7, 3.05, -29.0), "cab_lum"],
+	[Vector3(4.6, 2.4, 5.0), Vector3(4.6, 3.0, 4.0), "cab_sala_lum"],
+	[Vector3(3.0, 2.3, 5.2), Vector3(2.3, 2.9, 4.0), "cab_sala_fin"]]
 
 
 var ocam: Camera3D
@@ -6866,8 +6877,13 @@ func _test_obra() -> void:
 		get_viewport().get_camera_3d().add_child(flash)
 		flash.position = Vector3(0.25, 0.3, 0.2)
 	for v in OBRA_VIEWS:
-		if solo != "" and not String(v[2]).contains(solo):
-			continue
+		if solo != "":
+			var hit := false
+			for sv in solo.split(","):
+				if String(v[2]).contains(sv):
+					hit = true
+			if not hit:
+				continue
 		var eye: Vector3 = v[0]
 		player.global_position = Vector3(eye.x, maxf(eye.y - 1.6, 0.05), eye.z)
 		player.velocity = Vector3.ZERO
@@ -6885,6 +6901,19 @@ func _test_obra() -> void:
 		if flash != null and flash.get_parent() != ocam:
 			flash.reparent(ocam, false)
 		await _wait(1.0)
+		if "bench" in args:
+			# (30-11 b) banco: tiempo de GPU y de cuadro promediados en 120 cuadros
+			var vp := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(vp, true)
+			await _wait(0.8)
+			var gpu := 0.0
+			var t0 := Time.get_ticks_usec()
+			for f in 120:
+				await get_tree().process_frame
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			var frame_ms := float(Time.get_ticks_usec() - t0) / 120000.0
+			print("BANCO %s gpu=%.2f ms cuadro=%.2f ms" % [v[2], gpu / 120.0, frame_ms])
+			continue
 		print("PRUEBA obra %s fps=%d" % [v[2], Engine.get_frames_per_second()])
 		await _shot("obra_" + String(v[2]))
 

@@ -246,12 +246,14 @@ func _luminarias() -> void:
 			for s in [-0.45, 0.45]:
 				o.chain(p + Vector3(s, 0.09, 0), Vector3(p.x + s, tray_y - 0.005, p.z))
 			# cordon de goma desde la caja en el larguero hasta la prensaestopa
+			# (30-11 b) el cordon baja AMARRADO a la cadena derecha (antes colgaba suelto en curva)
+			var top := Vector3(p.x + 0.45, tray_y - 0.01, p.z + 0.014)
 			if in_sala:
-				o.on_wall("caja_paso", Vector3(p.x + 0.8, tray_y + 0.03, p.z - 0.175), Vector3.FORWARD)
-				o.cord(Vector3(p.x + 0.8, tray_y - 0.02, p.z - 0.2), p + Vector3(0.575, 0.1, 0), 0.12, 0.0045, null, Vector3.DOWN, Vector3.UP)
+				o.on_wall("caja_paso", Vector3(p.x + 0.62, tray_y + 0.03, p.z - 0.175), Vector3.FORWARD)
+				_tied_cord([Vector3(p.x + 0.62, tray_y - 0.02, p.z - 0.2), Vector3(p.x + 0.56, tray_y + 0.005, p.z - 0.08), top], p, 0.45)
 			else:
-				o.on_wall("caja_paso", Vector3(p.x + 0.175, tray_y + 0.03, p.z + 0.45), Vector3.RIGHT)
-				o.cord(Vector3(p.x + 0.2, tray_y - 0.02, p.z + 0.45), p + Vector3(0.575, 0.1, 0), 0.1, 0.0045, null, Vector3.DOWN, Vector3.UP)
+				o.on_wall("caja_paso", Vector3(p.x + 0.175, tray_y + 0.03, p.z + 0.3), Vector3.RIGHT)
+				_tied_cord([Vector3(p.x + 0.2, tray_y - 0.02, p.z + 0.3), Vector3(p.x + 0.35, tray_y + 0.005, p.z + 0.12), top], p, 0.45)
 		elif kind == "luz_tortuga":
 			var top := tray_y - 0.08
 			if in_vest:
@@ -406,7 +408,9 @@ func _pasillo() -> void:
 			continue
 		for sx in [-0.45, 0.45]:
 			o.chain(Vector3(cx + sx, ly + 0.09, lz), Vector3(cx + sx * 0.35, m_y - 0.004, lz))
-		o.cord(Vector3(cx + 0.015, m_y - 0.02, lz + 0.25), Vector3(cx + 0.575, ly + 0.1, lz), 0.08, 0.0045, null, Vector3.DOWN, Vector3.UP)
+		# cordon: sale del cable de alumbrado junto al mensajero y baja amarrado a la cadena derecha
+		_tied_cord([Vector3(cx + 0.015, m_y - 0.02, lz + 0.18), Vector3(cx + 0.1, m_y - 0.03, lz + 0.06), Vector3(cx + 0.45 * 0.35, m_y - 0.01, lz + 0.014)],
+				Vector3(cx, ly, lz), 0.45)
 	# --- subestacion S-2: ramal de escalerilla en el nicho (y 2,72, eje z -24,75) colgado del cielo del nicho
 	var sz := -24.75
 	var sy := 2.72
@@ -472,3 +476,20 @@ func _messenger_y(pts: Array, z: float) -> float:
 			bd = absf(q.z - z)
 			best = q.y
 	return best
+
+
+## cordon de goma que baja junto a una cadena (de su punto de arriba al ojo de la luminaria), con amarras
+## cada ~12 cm, y entra a la prensaestopa del extremo. head = tramo antes de la cadena; p = luminaria.
+func _tied_cord(head: Array, p: Vector3, sx: float) -> void:
+	var a: Vector3 = head[-1]
+	var eye := p + Vector3(sx, 0.09, 0.014)
+	var pts := head.duplicate()
+	var n := maxi(2, int(a.distance_to(eye) / 0.12))
+	for k in range(1, n + 1):
+		var q := a.lerp(eye, float(k) / n)
+		pts.append(q)
+		if k < n:
+			o.tube([q + Vector3(0, 0.004, -0.02), q + Vector3(0, -0.004, 0.006)], 0.002, P.mats["M_rubber"], 4, true, false)
+	pts.append(p + Vector3(0.53, 0.115, 0.01))
+	pts.append(p + Vector3(0.575, 0.1, 0))
+	o.tube(o._smooth(pts, 3), 0.0045, o.M["cordon"], 6, true, false)

@@ -368,9 +368,10 @@ def luz_tortuga():
     prop('luz_tortuga', p)
 
 
-def bandeja():
-    """escalerilla portacables de 300 mm (1 m): largueros en C de 60 mm, peldanos cada 250 mm, cables con
-    amarras plasticas. Eje = X; pivote en el centro, al nivel del piso de la bandeja."""
+def bandeja(cables=True):
+    """escalerilla portacables de 300 mm (1 m): largueros en C de 60 mm, peldanos cada 250 mm. Eje = X; pivote
+    en el centro, al nivel del piso de la bandeja. Con cables = version de exhibicion; el juego usa la vacia y
+    tiende cables continuos por todo el recorrido (sin cortes entre tramos)."""
     p = []
     for sy in (-1, 1):
         y = sy * 0.155
@@ -379,7 +380,9 @@ def bandeja():
         p.append(box((1.0, 0.016, 0.0018), (0, y - sy * 0.008, 0.0), ZINC, 0.0005))
     rung = box((0.04, 0.3, 0.012), (-0.375, 0, 0.006), ZINC, 0.001)
     p.append(array(rung, 4, (0.25, 0, 0)))
-    # cables: potencia negro y gris, control delgado, uno con chaqueta roja de emergencia
+    if not cables:
+        prop('escalerilla_vacia', p)
+        return
     cab = [(-0.1, 0.012, CARBON), (-0.07, 0.011, CARBON), (-0.04, 0.009, mat('cable_gris', '#4A4D4E', 0.6)),
            (-0.018, 0.009, mat('cable_gris', '#4A4D4E', 0.6)), (0.004, 0.006, CARBON), (0.02, 0.007, ALERTA),
            (0.06, 0.013, CARBON)]
@@ -454,6 +457,7 @@ clavijas()
 luz_lineal()
 luz_tortuga()
 bandeja()
+bandeja(False)
 colgador()
 
 cols = 6

@@ -400,8 +400,15 @@ func _fillet(pts: Array, rad: float, seg := 6) -> Array:
 	return out
 
 
+## (30-11 b) optimizacion: las piezas barridas se juntan por material Y por zona de 8 x 8 m, asi cada malla
+## tiene una caja chica y la camara descarta las que no ve (antes una sola malla por material para toda la zona
+## 1 se dibujaba siempre, tambien en cada pasada de sombra)
+var _chunk := Vector2i.ZERO
+var SINOPT := "--sinopt" in OS.get_cmdline_user_args()        # banco: compara sin las optimizaciones
+
+
 func _st_for(m: Material, shadow := true) -> SurfaceTool:
-	var key := [m, shadow]
+	var key := [m, shadow, _chunk]
 	if not _st.has(key):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -413,6 +420,15 @@ func tube(path: Array, r: float, m: Material, sides := 8, caps := true, shadow :
 	## tubo a lo largo de 'path' con marcos de transporte paralelo (sin torsiones)
 	if path.size() < 2:
 		return
+	var p0: Vector3 = path[0]
+	_chunk = Vector2i(int(floor(p0.x / 8.0)), int(floor(p0.z / 8.0)))
+	if SINOPT:
+		_chunk = Vector2i.ZERO
+	# tuberia chica y cordones no proyectan sombra (en las luces con sombra se dibujarian seis veces)
+	if SINOPT:
+		pass
+	elif m == M["emt"] or m == M["cordon"] or m == M["cordon_bl"] or m == M["coraza"] or m == M["varilla"] or r < 0.02:
+		shadow = false
 	var st := _st_for(m, shadow)
 	var t0: Vector3 = ((path[1] as Vector3) - (path[0] as Vector3)).normalized()
 	var ref := Vector3.UP if absf(t0.y) < 0.9 else Vector3.RIGHT
@@ -472,6 +488,8 @@ func flush() -> void:
 		mi.material_override = key[0]
 		if not key[1]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 40.0
+		mi.visibility_range_end_margin = 3.0
 		b.add_child(mi)
 	_st.clear()
 
@@ -560,6 +578,8 @@ func _hanger(p: Vector3, r: float, dir: Vector3) -> void:
 ## perfil se orienta con 'ups[i]' (eje u de la seccion) y el eje v = tangente x u. Caras planas (aristas vivas
 ## de acero laminado). u0..u1, v0..v1 = rectangulo de la seccion en metros.
 func sweep_rect(path: Array, ups: Array, u0: float, u1: float, v0: float, v1: float, m: Material, shadow := true) -> void:
+	var q0: Vector3 = path[0]
+	_chunk = Vector2i(int(floor(q0.x / 8.0)), int(floor(q0.z / 8.0)))
 	var st := _st_for(m, shadow)
 	var n := path.size()
 	var rings := []
@@ -606,6 +626,35 @@ func ibeam(path: Array, ups: Array, h: float, bf: float, tw: float, tf: float, m
 	sweep_rect(path, ups, h * 0.5 - tf, h * 0.5, -bf * 0.5, bf * 0.5, m)
 	sweep_rect(path, ups, -h * 0.5, -h * 0.5 + tf, -bf * 0.5, bf * 0.5, m)
 	sweep_rect(path, ups, -h * 0.5 + tf, h * 0.5 - tf, -tw * 0.5, tw * 0.5, m)
+
+
+## (30-11 b) Cables continuos dentro de una escalerilla: 'line' = polilinea del piso de la bandeja (puede doblar,
+## bajar por un tramo caido y subir con holgura); cada cable = [desplazamiento lateral, radio, material]. Apoyan
+## en los peldanos y ondulan un poco; sin cortes entre tramos de 1 m (antes cada tramo traia sus cables).
+func tray_cables(line: Array, lateral: Vector3, specs: Array, seed_k := 0.0) -> void:
+	var dense := []
+	for i in line.size() - 1:
+		var a: Vector3 = line[i]
+		var c: Vector3 = line[i + 1]
+		var n := maxi(1, int(a.distance_to(c) / 0.25))
+		for k in n:
+			dense.append(a.lerp(c, float(k) / n))
+	dense.append(line[-1])
+	var lat := lateral.normalized()
+	for sp in specs:
+		var off: float = sp[0]
+		var r: float = sp[1]
+		var pts := []
+		var acc := 0.0
+		for i in dense.size():
+			var q: Vector3 = dense[i]
+			if i > 0:
+				acc += q.distance_to(dense[i - 1])
+			var edge := clampf(minf(float(i), float(dense.size() - 1 - i)) / 2.0, 0.0, 1.0)
+			var wob := sin(acc * 2.1 + off * 40.0 + seed_k) * 0.004 * edge
+			var lift := absf(sin(acc * 1.3 + off * 25.0 + seed_k)) * 0.004 * edge
+			pts.append(q + lat * (off + wob) + Vector3.UP * (0.012 + r + lift))
+		tube(_smooth(pts, 2), r, sp[2], 8, true, false)
 
 
 ## Coraza flexible (bajada desde la escalerilla a una caja): curva suave por los puntos dados
@@ -678,20 +727,20 @@ func chain(a: Vector3, c: Vector3) -> void:
 	## eslabones de 21 mm alternando el plano 90 grados (TorusMesh de Godot: anillo en el plano XZ)
 	if _link == null:
 		var tm := TorusMesh.new()
-		tm.inner_radius = 0.0045
-		tm.outer_radius = 0.0075
+		tm.inner_radius = 0.0055
+		tm.outer_radius = 0.0095
 		tm.rings = 8
 		tm.ring_segments = 6
 		_link = tm
 	var d := c - a
 	var L := d.length()
-	var n := int(L / 0.021)
+	var n := int(L / 0.026)
 	var dir := d / maxf(L, 1e-4)
 	var side := Vector3.RIGHT if absf(dir.x) < 0.9 else Vector3.BACK
 	var w0 := (side - dir * side.dot(dir)).normalized()
 	var w1 := dir.cross(w0)
 	for k in n:
-		var p := a + dir * (0.0105 + k * 0.021)
+		var p := a + dir * (0.013 + k * 0.026)
 		var w := w0 if k % 2 == 0 else w1
 		b._batch("_eslabon", Transform3D(Basis(dir * 1.45, w.cross(dir), w), p), {}, "")
 
@@ -709,7 +758,7 @@ func flush_links() -> void:
 		mm.set_instance_transform(k, xfs[k])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = P.mats["M_galv"]
+	mmi.material_override = P.mats["M_steel"]
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(mmi)
 

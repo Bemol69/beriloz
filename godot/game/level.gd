@@ -1425,7 +1425,25 @@ func ray_mesh(n: Node) -> void:
 
 ## Repisa y piso de un casillero (frente hacia +Z local, modelo build_props.locker: repisa a 1,505 m, zocalo
 ## a 0,08 m). Hasta tres cosas arriba y el resto abajo; sx = escala en x del casillero.
+## (30-11) pedido del usuario: muebles con pocas cosas. Se conservan las herramientas y repuestos (crafteo y
+## puzles) y la comida/bebida se recorta a 'food_cap'. Recorta el MISMO arreglo (es el "stock" del mueble).
+func trim_stock(items: Array, food_cap: int) -> Array:
+	var keep := []
+	var food := 0
+	for it in items:
+		var k := String(world.ITEMS.get(String(it), {}).get("k", "")) if world != null else ""
+		if k == "food" or k == "drink":
+			if food >= food_cap:
+				continue
+			food += 1
+		keep.append(it)
+	items.clear()
+	items.append_array(keep)
+	return items
+
+
 func stock_locker(parent: Node3D, items: Array, sx := 1.0) -> void:
+	trim_stock(items, 1)
 	var up := 0
 	var dn := 0
 	for i in items.size():
@@ -1667,7 +1685,7 @@ func _toolbox(pos: Vector3, rot_y: float, loot: Array) -> void:
 	ray_mesh(tb)
 	sb.set_meta("lid", props.part(tb, "tapa"))
 	sb.set_meta("lid_open", Vector3(1.95, 0, 0))
-	sb.set_meta("stock", loot)
+	sb.set_meta("stock", trim_stock(loot, 0))
 	for k in loot.size():
 		stock_item(sb, String(loot[k]), Vector3(-0.15 + 0.3 * float(k) / maxf(1.0, float(loot.size() - 1)), 0.008, -0.06), randf_range(-0.4, 0.4), loot)
 

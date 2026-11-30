@@ -108,6 +108,7 @@ func build(lv) -> void:
 	level.sign_standoff = 0.0
 	# (30-11) instalaciones de la sala segun el proyecto (obra_zona1.gd) y cierre de las mallas barridas
 	load("res://game/obra_zona1.gd").new().build(obra, self)
+	_tray_cables_all()
 	obra.flush()
 	obra.flush_links()
 	# (25-11) ningun perno detras de un cartel, la pizarra o un tablero: la punta de la barra los atravesaba y la
@@ -129,8 +130,30 @@ func build(lv) -> void:
 			if ok:
 				keep.append(xf)
 		bt["gn_perno|muro"][0] = keep
+	# (30-11 b) optimizacion: cada multimalla se parte en zonas de 8 x 8 m (la camara descarta las que no ve) y
+	# las piezas chicas (pernos, abrazaderas, coplas, conectores) no proyectan sombra
+	var small := ["gn_perno", "abrazadera_emt", "copla_emt", "conector_emt", "abrazadera", "fleje", "colgador", "mensula"]
 	for k in bt:
-		P.multi(String(k).split("|")[0], self, bt[k][0], bt[k][1])
+		var nm: String = String(k).split("|")[0]
+		var groups := {}
+		var sinopt := "--sinopt" in OS.get_cmdline_user_args()
+		if sinopt and nm == "escalerilla_vacia":
+			nm = "escalerilla"
+		for xf: Transform3D in bt[k][0]:
+			var ck := Vector2i(int(floor(xf.origin.x / 8.0)), int(floor(xf.origin.z / 8.0)))
+			if sinopt:
+				ck = Vector2i.ZERO
+			if not groups.has(ck):
+				groups[ck] = []
+			groups[ck].append(xf)
+		for ck in groups:
+			var sm: bool = (nm in small) and not sinopt
+			var mmi: MultiMeshInstance3D = P.multi(nm, self, groups[ck], bt[k][1], not sm)
+			if sm:
+				mmi.visibility_range_end = 30.0
+				mmi.visibility_range_end_margin = 3.0
+	if not ("--sinopt" in OS.get_cmdline_user_args() or "--sinocl" in OS.get_cmdline_user_args()):
+		_add_occluders()
 
 
 # ------------------------------------------------------------------ geometria
@@ -730,7 +753,9 @@ func lid_box(n: Node3D, label: String, items: Array, floor_y: float, half: Vecto
 	door_inter(data)
 	for k in items.size():
 		var fx := -half.x + (2.0 * half.x) * (float(k) + 0.5) / float(items.size())
-		level.stock_item(n, String(items[k]), Vector3(fx, floor_y, -half.y * 0.3 + 0.03 * float(k % 2)), 0.0)   # derecho: girado asomaba por las paredes
+		level.stock_item(n, String(items[k]), Vector3(fx, floor_y, -half.y * 0.3 + 0.03 * float(k % 2)), 0.0)
+		if k >= 0:
+			break                                   # (30-11) una sola cosa por caja   # derecho: girado asomaba por las paredes
 	return data
 
 
@@ -891,9 +916,9 @@ func _screen_set(s: Array) -> void:
 func _sector_a() -> void:
 	var lockers := [
 		["01 · SUPERVISOR", "locker_clean", false, "Lista de comprobación del turno C, firmada a las 02:40. Todos los ítems marcados.\nUna foto pegada en la puerta: una familia frente al mar.", ["agua"]],
-		["02 · MECÁNICO", "locker_used", false, "Guantes gastados y un repuesto envuelto en trapo.", ["cinta", "galletas"]],
-		["03 · OPERADOR", "locker_used", false, "Una chaqueta reflectante y un par de botas. Su dueño bajó sin ellas.", ["bebida"]],
-		["04 · GEÓLOGO", "locker_clean", false, "Planos doblados, etiquetas de muestras y una libreta:\n«G7 — eco hueco detrás de la frente? Repetir sondaje.»", ["pila", "chocolate"]],
+		["02 · MECÁNICO", "locker_used", false, "Guantes gastados y un repuesto envuelto en trapo.", ["cinta"]],
+		["03 · OPERADOR", "locker_used", false, "Una chaqueta reflectante y un par de botas. Su dueño bajó sin ellas.", []],
+		["04 · GEÓLOGO", "locker_clean", false, "Planos doblados, etiquetas de muestras y una libreta:\n«G7 — eco hueco detrás de la frente? Repetir sondaje.»", ["pila"]],
 		["05 · ???", "locker_old", true, "La placa dice 05, pegada encima de un 13 raspado. La cerradura es nueva y no abre.", []],
 		["06", "locker_old", false, "Un casco viejo con la lámpara rota.", ["agua"]],
 	]
@@ -919,7 +944,7 @@ func _sector_a() -> void:
 		inner.rotation.y = PI
 		n.add_child(inner)
 		if i == 5:
-			level.stock_item(inner, "agua", Vector3(0.08, 0.081, 0.04), 0.3)      # la repisa la ocupa el casco viejo
+			pass                                     # (30-11) solo el casco viejo en la repisa
 		else:
 			level.stock_locker(inner, (info[4] as Array).duplicate(), 1.0)
 		if i == 2:                          # 03: puerta entreabierta
@@ -990,7 +1015,7 @@ func _sector_b() -> void:
 	spawn("taza", top + Vector3(0.3, 0, 0.2), 2.4)
 	spawn("taza", top + Vector3(0.45, 0, -0.25), -1.0)
 	# (25-11 b) la lonchera se abre; y en la mesa quedaron fruta y una medialuna que nadie alcanzo a comer
-	lid_box(spawn("lonchera", top + Vector3(0.05, 0, -0.18), 0.2), "lonchera", ["pan", "manzana"], 0.005, Vector2(0.06, 0.04))
+	lid_box(spawn("lonchera", top + Vector3(0.05, 0, -0.18), 0.2), "lonchera", ["manzana"], 0.005, Vector2(0.06, 0.04))
 	level.stock_item(self, "platano", top + Vector3(-0.35, 0, 0.15), 1.2)
 	level.stock_item(self, "manzana", top + Vector3(-0.5, 0, -0.2), 0.0)
 	spawn("envoltorio", top + Vector3(-0.1, 0, 0.22), 1.0)
@@ -1001,8 +1026,8 @@ func _sector_b() -> void:
 	var mp := Vector3(X1 - 0.42, 0, 4.25)            # corrido 30 cm: la puerta del refrigerador abre libre
 	var mes := spawn("meson", mp, PI * 0.5, true)
 	# (25-11) muebles del meson: cuatro puertas que se abren, con lo que guarda la cuadrilla
-	var mstock := [[["duraznos", Vector3(-1.02, 0.119, 0.02)], ["porotos", Vector3(-0.9, 0.119, -0.04)], ["porotos", Vector3(-0.79, 0.119, 0.03)], ["galletas", Vector3(-0.9, 0.468, 0.0)]],
-			[["bebida", Vector3(-0.38, 0.119, 0.0)], ["bebida", Vector3(-0.29, 0.119, 0.05)], ["sardinas", Vector3(-0.22, 0.119, -0.05)], ["mani", Vector3(-0.3, 0.468, 0.0)]], [], []]
+	# (30-11) pocas cosas: una lata en un mueble y una bebida en el otro (antes ocho)
+	var mstock := [[["duraznos", Vector3(-0.95, 0.119, 0.02)]], [["bebida", Vector3(-0.33, 0.119, 0.0)]], [], []]
 	for i in 4:
 		var md := _openable(mes, "puerta_%d" % i, "mueble", Vector3(0, 1.75 if i % 2 == 0 else -1.75, 0), "casillero_abre", "casillero_cierra", {"text": ""})       # (25-11 c) sin aviso: lo de adentro se ve
 		door_inter(md)
@@ -1024,9 +1049,8 @@ func _sector_b() -> void:
 	var fu := _openable(fr, "puerta_alta", "congelador", Vector3(0, -1.6, 0), "casillero_abre", "casillero_cierra", {"text": ""})
 	door_inter(fu)
 	# (25-11) adelante en las repisas: dos jugos, una botella y el pan con queso que Galen pidio guardar
-	for it in [["jugo", Vector3(-0.2, 0.525, -0.16), 0.2], ["jugo", Vector3(-0.12, 0.525, -0.17), -0.1], ["agua", Vector3(0.14, 0.805, -0.15), 0.0],
-			["leche", Vector3(0.01, 0.525, -0.17), 0.1], ["manzana", Vector3(-0.16, 0.805, -0.16), 0.0],
-			["pan", Vector3(-0.02, 1.025, -0.13), 0.1], ["duraznos", Vector3(0.14, 0.525, -0.16), 0.0]]:
+	# (30-11) refrigerador casi vacio: un jugo, una botella y el pan que Galen pidio guardar
+	for it in [["jugo", Vector3(-0.15, 0.525, -0.16), 0.2], ["agua", Vector3(0.14, 0.805, -0.15), 0.0], ["pan", Vector3(-0.02, 1.025, -0.13), 0.1]]:
 		level.stock_item(fr, it[0], it[1], it[2])
 	spawn("dispensador", Vector3(X1 - 0.3, 0, 6.12), PI * 0.5, true)
 	# lavamanos: canilla del meson. Calendario y foto en el muro
@@ -1062,7 +1086,7 @@ func _sector_c() -> void:
 	dc.x += 0.025                                     # (25-11) separada del zocalo (parpadeaba)
 	var desk := spawn("consola", dc, -PI * 0.5, true)
 	var dtx := ["Bitácoras de turno y un lápiz mordido.", "Una barra de cereal de emergencia, todavía sellada.", "Cables de red enrollados y un manual de radio."]
-	var dst := [[], ["barra"], ["mani"]]
+	var dst := [[], ["barra"], []]
 	for i in 3:
 		var dd := _openable(desk, "cajon_%d" % i, "cajón", Vector3.ZERO, "cajon", "cajon_cierra", {"text": dtx[i]}, Vector3(0, 0, -0.34))
 		_inter(dd["part"], Vector3(0.48, 0.2, 0.1), Vector3(0, 0.175 + i * 0.215, -0.035), dd, false)
@@ -1198,7 +1222,7 @@ func _dress_sala() -> void:
 func _sector_d() -> void:
 	var bx := X1 - 0.64
 	var wb := spawn("banco_trabajo", Vector3(bx, 0, 8.0), PI * 0.5, true)
-	workbench_open(wb, [["cable"], ["fusible", "pila"], ["barra"]],
+	workbench_open(wb, [["cable"], ["fusible"], []],
 			["Llaves de distintas medidas, ordenadas.", "Fusibles cerámicos y un par de pilas.", "Brocas gastadas y un guante suelto."])
 	# panel perforado en un bastidor de perfiles apernado al banco: queda por delante del relieve de la roca
 	var px := bx + 0.3
@@ -1209,7 +1233,7 @@ func _sector_d() -> void:
 	_flat_box(Vector3(0.05, 0.05, 1.65), Vector3(px + 0.03, 1.92, 8.0), P.mats["M_steel_dark"])
 	var bt := Vector3(bx - 0.06, 0.9, 8.0)
 	# (25-11 b) el maletin de herramientas se abre: cinta y un rollo de cable
-	lid_box(spawn("maleta", bt + Vector3(0, 0, 0.55), PI * 0.5 + 0.08), "maletín de herramientas", ["cinta", "cable"], 0.009, Vector2(0.2, 0.12))
+	lid_box(spawn("maleta", bt + Vector3(0, 0, 0.55), PI * 0.5 + 0.08), "maletín de herramientas", ["cinta"], 0.009, Vector2(0.2, 0.12))
 	level.stock_item(self, "pila", bt + Vector3(0.12, 0, 0.18), 0.7)
 	spawn("engranaje", bt + Vector3(0.05, 0, -0.1), 0.4)
 	spawn("bateria", bt + Vector3(-0.1, 0, -0.45), 0.2)
@@ -1250,10 +1274,14 @@ func _batch(name: String, xf: Transform3D, over := {}, key := "") -> void:
 	bt[k][0].append(xf)
 
 
+var trays: Array = []               # (30-11 b) [inicio, fin] del piso de cada escalerilla (cables continuos)
+
+
 func _tray_x(z: float, xa: float, xb: float, y := 3.08) -> void:
+	trays.append([Vector3(xa, y, z), Vector3(xb, y, z)])
 	var x := xa + 0.5
 	while x <= xb - 0.5 + 0.01:
-		_batch("escalerilla", Transform3D(Basis.IDENTITY, Vector3(x, y, z)))
+		_batch("escalerilla_vacia", Transform3D(Basis.IDENTITY, Vector3(x, y, z)))
 		x += 1.0
 	x = xa + 0.6
 	while x < xb:
@@ -1262,14 +1290,92 @@ func _tray_x(z: float, xa: float, xb: float, y := 3.08) -> void:
 
 
 func _tray_z(x: float, za: float, zb: float, y := 3.08) -> void:
+	trays.append([Vector3(x, y, za), Vector3(x, y, zb)])
 	var z := za + 0.5
 	while z <= zb - 0.5 + 0.01:
-		_batch("escalerilla", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, y, z)))
+		_batch("escalerilla_vacia", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, y, z)))
 		z += 1.0
 	z = za + 0.6
 	while z < zb:
 		tray_hanger(Vector3(x, y, z), 0.0)
 		z += 1.5
+
+
+const TRAY_CABLES := [[-0.1, 0.012, "n"], [-0.07, 0.011, "n"], [-0.04, 0.009, "g"], [-0.018, 0.009, "g"], [0.004, 0.006, "n"],
+		[0.02, 0.007, "r"], [0.06, 0.013, "n"]]
+
+
+## (30-11 b) cables continuos en cada escalerilla registrada. En un extremo que llega a otra escalerilla los
+## cables siguen dentro de ella; en un extremo libre doblan hacia abajo y entran a una caja de derivacion
+## colgada bajo la bandeja (antes terminaban cortados en el aire).
+func _tray_cables_all() -> void:
+	var mats := {"n": obra.M["cordon"], "g": P.mats.get("M_cable_gris", obra.M["cordon"]), "r": P.flat(Color(0.42, 0.08, 0.06), 0.55)}
+	for t in trays:
+		var a: Vector3 = t[0]
+		var c: Vector3 = t[1]
+		var dir := (c - a).normalized()
+		var lat := Vector3.UP.cross(dir).normalized()
+		var line := []
+		for e in 2:
+			var p: Vector3 = a if e == 0 else c
+			var outw := -dir if e == 0 else dir
+			var joined := false
+			for t2 in trays:
+				if t2 == t:
+					continue
+				var a2: Vector3 = t2[0]
+				var c2: Vector3 = t2[1]
+				var d2 := (c2 - a2)
+				var f := clampf((p - a2).dot(d2) / d2.length_squared(), 0.0, 1.0)
+				if (a2 + d2 * f).distance_to(p) < 0.3 and absf(a2.y - p.y) < 0.05:
+					joined = true
+			var pts := []
+			if joined:
+				pts = [p + outw * 0.12, p]
+			else:
+				# bajada: los cables pasan entre peldanos y entran por arriba a la caja
+				var bp := p - outw * 0.16
+				on_wall_box(bp + Vector3(0, -0.075, 0))
+				pts = [bp + Vector3(0, -0.1, 0), bp + Vector3(0, -0.035, 0) - outw * 0.02, bp - outw * 0.12]
+			if e == 0:
+				line.append_array(pts)
+			else:
+				pts.reverse()
+				line.append_array(pts)
+		var ordered := line
+		var specs := []
+		for sp in TRAY_CABLES:
+			specs.append([sp[0], sp[1], mats[sp[2]]])
+		obra.tray_cables(ordered, lat, specs, a.x + a.z)
+
+
+## (30-11 b) oclusores: cada muro (caja de colision vertical) y cada losa de piso de la zona 1 tapa lo que hay
+## detras (otras salas, el nivel -640 abajo). Los cielos no: la boveda queda por encima de su caja.
+func _add_occluders() -> void:
+	var n := 0
+	for cs in body.get_children():
+		if not (cs is CollisionShape3D) or not ((cs as CollisionShape3D).shape is BoxShape3D):
+			continue
+		var sz: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size
+		var c: Vector3 = (cs as CollisionShape3D).position
+		var thin := minf(sz.x, minf(sz.y, sz.z))
+		var wall := sz.y >= 2.0 and thin <= 0.45 and maxf(sz.x, sz.z) >= 1.5
+		var slab := sz.y <= 0.45 and c.y < 0.0 and sz.x >= 1.5 and sz.z >= 1.5
+		if not (wall or slab):
+			continue
+		var oc := OccluderInstance3D.new()
+		var bo := BoxOccluder3D.new()
+		bo.size = sz - Vector3.ONE * 0.04
+		oc.occluder = bo
+		oc.transform = (cs as CollisionShape3D).transform
+		add_child(oc)
+		n += 1
+	print("PRUEBA oclusores zona 1: ", n)
+
+
+func on_wall_box(p: Vector3) -> void:
+	var bx: Node3D = obra.on_wall("caja_paso_grande", p, Vector3.DOWN)
+	var _u = bx
 
 
 ## (30-11) trapecio bajo la escalerilla (perfil canal 41 x 41 y dos varillas roscadas) que sube hasta la roca:

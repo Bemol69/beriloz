@@ -28,6 +28,8 @@ var guard_ddz := 0.0                                # (30-11) corrimiento del es
 const LUM_Y := 3.0                                  # (30-11) luminarias del pasillo: cuelgan del mensajero de la clave
 var lum_z: Array = []                               # (30-11) z de cada luminaria del pasillo (obra las conecta)
 var dmg_lum: Node3D                                 # (30-11) la luminaria del tramo danado (cuelga de una cadena)
+var dmg_A: Vector3                                  # (30-11 b) extremos del tramo de bandeja caido
+var dmg_B: Vector3
 const ENTRY_X := 10.1                               # eje de la puerta hermetica del vestibulo
 const START := Vector3(10.1, 0.1, -46.4)             # aqui despierta el jugador, mirando la puerta
 const GUARD_SPOT := Vector3(10.3, 0.0, -37.4)       # el CENTINELA tapa la puerta al pasillo
@@ -99,6 +101,7 @@ func build(base) -> void:
 	_curtain()
 	_atmosphere()
 	_guard()
+	_tray_cables()
 	_swap_mesh()
 	_floor_grime()
 	_floor_props()
@@ -236,7 +239,7 @@ func _vestibule() -> void:
 	b._pipe_run(Vector3(x0 + 0.2, 2.5, z0), Vector3(x0 + 0.2, 2.5, z1 - 0.2), b.M["pipe_air"], true, PI * 0.5)
 	var z := z0 + 0.5
 	while z < z1 - 0.4:
-		b._batch("escalerilla", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x1 - 0.32, 2.42, z)))
+		b._batch("escalerilla_vacia", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x1 - 0.32, 2.42, z)))
 		b._batch("mensula", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x1 - 0.04, 2.37, z)))
 		z += 1.0
 	# luz: una tortuga calida sobre la puerta y otra mas atras, tenue (lo demas queda en penumbra)
@@ -403,7 +406,7 @@ func _room() -> void:
 	for i in 3:
 		var dd: Dictionary = b._openable(desk, "cajon_%d" % i, "cajón", Vector3.ZERO, "cajon", "cajon_cierra", {"text": loot_txt[i]}, Vector3(0, 0, -0.34))
 		b._inter(dd["part"], Vector3(0.48, 0.2, 0.1), Vector3(0, 0.175 + i * 0.215, -0.035), dd, false)
-		b.drawer_stock(dd["part"], [["barra", "jugo"], ["pila"], []][i], 0.075 + i * 0.215 + 0.016)
+		b.drawer_stock(dd["part"], [["barra"], [], []][i], 0.075 + i * 0.215 + 0.016)
 	b.spawn("silla_taller", Vector3(x1 - 1.3, 0, -40.05 + ddz), -PI * 0.5 + 0.35, true)
 	var mon: Node3D = P.spawn("monitor", b, Vector3(x1 - 0.3, 0.76, -40.55 + ddz), PI * 0.5 - 0.12)
 	# imagen de la pantalla: cuadro sin sombreado con el sismografo de la alarma, justo sobre el panel
@@ -743,11 +746,7 @@ func _services() -> void:
 	b.spawn("caja_conexion", Vector3(XB - 0.32, 2.62, ZN + 0.2), 0.0)
 	var tx := XB - 0.32
 	var top_y := _crown_y(tx)
-	for k in 3:
-		var cx := tx - 0.08 + k * 0.08
-		var col: Color = [Color(0.05, 0.05, 0.05), Color(0.45, 0.08, 0.06), Color(0.7, 0.55, 0.1)][k]
-		var cm: StandardMaterial3D = P.textured("rubber", col, 0.55, 0.0, 3.0)
-		_cable_path([Vector3(cx, 2.59, -2.5), Vector3(cx, 2.66, -2.3), Vector3(cx - 0.02, 2.75, -2.2), Vector3(cx - 0.05, top_y - 0.05, -2.2)], 0.0175, cm)
+	# (30-11 b) los cables de la escalerilla son continuos de punta a punta (_tray_cables)
 	var jb: Node3D = b.spawn("caja_conexion", Vector3(tx - 0.05, top_y - 0.12, -2.2), 0.0)
 	jb.rotation.x = -0.4
 	# canerias de agua (azul) y aire comprimido (amarillo): por dentro de las cerchas, con abrazaderas al
@@ -825,6 +824,27 @@ func _ceil_at(x: float, z: float) -> float:
 	if z > ZN and z < ZS and x >= XA and x <= XB:
 		return _crown_y(x) - 0.02
 	return -1.0
+
+
+## (30-11 b) cables continuos: escalerilla del pasillo (de la caja de la recepcion, por el tramo caido, hasta
+## subir a la caja de la boveda junto a la sala) y la del vestibulo (de la oscuridad al pasamuro)
+func _tray_cables() -> void:
+	var tx := XB - 0.32
+	var y := 2.55
+	var A := dmg_A
+	var B := dmg_B
+	var top_y := _crown_y(tx)
+	var line := [Vector3(tx, 2.52, ZN + 0.12), Vector3(tx, y, ZN + 0.35), Vector3(tx, y, A.z - 0.05), A + Vector3(0, 0.0, 0.05),
+			B - Vector3(0, -0.02, 0.1), Vector3(tx, B.y - 0.07, B.z + 0.25), Vector3(tx, 2.33, B.z + 0.32),
+			Vector3(tx, y, DAMAGE_Z + 1.75), Vector3(tx, y, -2.55), Vector3(tx, 2.6, -2.33), Vector3(tx - 0.02, 2.7, -2.22),
+			Vector3(tx - 0.04, top_y - 0.17, -2.2)]
+	var blk: Material = P.textured("rubber", Color(0.05, 0.05, 0.05), 0.55, 0.0, 3.0)
+	var red: Material = P.textured("rubber", Color(0.38, 0.07, 0.05), 0.55, 0.0, 3.0)
+	var gry: Material = P.textured("rubber", Color(0.2, 0.21, 0.22), 0.55, 0.0, 3.0)
+	b.obra.tray_cables(line, Vector3.RIGHT, [[-0.08, 0.0175, blk], [0.0, 0.0175, red], [0.08, 0.0175, gry], [-0.12, 0.008, gry], [0.04, 0.006, blk]], 1.0)
+	var vx := VEST.y - 0.32
+	b.obra.tray_cables([Vector3(vx, 2.42, VEST.z + 0.6), Vector3(vx, 2.42, VEST.w - 0.1), Vector3(vx, 2.42, VEST.w + 0.06)], Vector3.RIGHT,
+			[[-0.07, 0.012, blk], [-0.03, 0.011, gry], [0.01, 0.009, blk], [0.05, 0.007, red]], 2.0)
 
 
 func _crown_y(x: float) -> float:
@@ -944,7 +964,7 @@ func _tray_run(za: float, zb: float) -> void:
 	var y := 2.55
 	var z := za + 0.5
 	while z <= zb - 0.5 + 0.01:
-		b._batch("escalerilla", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, y, z)))
+		b._batch("escalerilla_vacia", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, y, z)))
 		var in_niche := z > NICHE.z - 0.1 and z < NICHE.w + 0.1
 		if in_niche:
 			# (30-11) frente al nicho no hay muro: trapecio colgado de la boveda
@@ -952,17 +972,8 @@ func _tray_run(za: float, zb: float) -> void:
 		elif not _near_set(z, 0.25):
 			b._batch("mensula", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(XB - 0.04, y - 0.05, z)))
 		z += 1.0
-	# (30-11) tres alimentadores de potencia redondos sobre la escalerilla (antes cajas de seccion cuadrada):
-	# negro = nivel -640, rojo = TD-2 control de acceso, gris = TD-1 estacion; ondulan entre peldanos
-	for k in 3:
-		var cm: StandardMaterial3D = P.textured("rubber", [Color(0.05, 0.05, 0.05), Color(0.38, 0.07, 0.05), Color(0.2, 0.21, 0.22)][k], 0.55, 0.0, 3.0)
-		var pts := []
-		var zz := za
-		while zz <= zb:
-			var wob := sin(zz * 2.3 + k * 1.7) * 0.012
-			pts.append(Vector3(x - 0.08 + k * 0.08 + wob, y + 0.012 + 0.0175 + absf(sin(zz * 1.1 + k)) * 0.006, zz))
-			zz += 0.5
-		b.obra.tube(b.obra._smooth(pts, 3), 0.0175, cm, 10, true, false)
+	pass
+
 
 
 # ------------------------------------------------------------------ control de acceso
@@ -1175,24 +1186,17 @@ func _damage() -> void:
 		var c := A.lerp(B, (k + 0.5) / 3.0)
 		var zz := dir.cross(Vector3.UP).normalized()
 		var yy := zz.cross(dir).normalized()
-		b._batch("bandeja", Transform3D(Basis(dir, yy, zz) * Basis.from_scale(Vector3(L / 3.0, 1, 1)), c), {}, "bandeja_rep")
+		b._batch("escalerilla_vacia", Transform3D(Basis(dir, yy, zz) * Basis.from_scale(Vector3(L / 3.0, 1, 1)), c), {}, "bandeja_rep")
 	b._batch("mensula", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(XB - 0.04, 2.5, z - 1.55)))
 	# la mensula que cedio sigue en el muro, doblada; la nueva espera sobre la plataforma con su taladro
 	var bent: Node3D = P.spawn("mensula", b, Vector3(XB - 0.04, 2.38, z + 1.25), -PI * 0.5)
 	bent.rotation.x = 0.9
 	var fresh: Node3D = P.spawn("mensula", b, Vector3(sc_x + 0.55, 1.335, sc_z + 0.25), 0.4)
 	fresh.rotation.x = -PI * 0.5
-	# cables de potencia: dentro de la bandeja inclinada y, en la union sur, suben al tramo sano con holgura
-	var cols := [Color(0.05, 0.05, 0.05), Color(0.45, 0.08, 0.06), Color(0.7, 0.55, 0.1)]
-	for k in 3:
-		var cm: StandardMaterial3D = P.textured("rubber", cols[k], 0.55, 0.0, 3.0)
-		var cx := tx - 0.08 + k * 0.08
-		var pts := [Vector3(cx, 2.59, z - 1.68), Vector3(cx, A.y + 0.04, A.z + 0.05)]
-		pts.append(Vector3(cx, B.y + 0.04, B.z - 0.1))
-		var up_to := Vector3(cx, 2.59, z + 1.75)
-		pts.append_array(_bez(Vector3(cx, B.y + 0.04, B.z - 0.02), Vector3(cx, B.y - 0.02 - k * 0.03, B.z + 0.28 + k * 0.03),
-				Vector3(cx, 2.36, B.z + 0.02), up_to, 12))
-		_cable_path(pts, 0.0175, cm)
+	# cables de potencia: continuos (corridor._tray_cables): bajan por la bandeja inclinada y en la union sur suben
+	# al tramo sano con holgura
+	dmg_A = A
+	dmg_B = B
 		# amarras plasticas cada 60 cm (los cables no se mueven dentro de la bandeja)
 	for k in 4:
 		var tp := A.lerp(B, 0.15 + k * 0.24) + Vector3(0, 0.062, 0)
