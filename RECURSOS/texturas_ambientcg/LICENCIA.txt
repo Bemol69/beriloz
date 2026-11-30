@@ -1,0 +1,15 @@
+Texturas de ambientCG (https://ambientcg.com), licencia CC0 1.0: dominio publico, uso comercial libre, sin atribucion.
+Descargadas el 15-11-2026 para el robot CENTINELA S-1 (tools/make_real_textures.py -> guard_*.png).
+Metal016        - acero claro rayado (base de las placas)
+PaintedMetal002 - pintura rayada con desconchados (desgaste de las placas, llevada a gris)
+PaintedMetal001 - pintura amarilla rayada (franjas ambar)
+Metal027        - acero con pintura en polvo negra (bastidor)
+Descargadas el 15-11-2026 (Cambios.docx: puertas, extintor, telefono, mochila, guantes):
+Metal009        - acero inoxidable cepillado (puertas, marcos, perfiles)
+Metal049A       - chapa esmaltada blanca (letreros, refrigerador, dispensador)
+Plastic010      - plastico gris (carcasas, telefonos, teclados)
+Rubber004       - goma negra (empunaduras, burletes, cables)
+Fabric049       - poliester negro (mochila)
+Fabric048       - poliester de chaleco (chaquetas)
+Uso 18-11-2026 (tools/make_pipe_textures.py -> godot/textures/env/pm_pintura*.png y pm_acero*.png): PaintedMetal002 y
+Metal016 como pintura gastada y acero de canerias y ductos (godot/game/pipe_paint.gdshader).

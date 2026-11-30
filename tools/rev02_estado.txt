@@ -1,0 +1,14 @@
+P0.1|Hecho|Franja de humedad irregular ligada al nivel real del agua, con escurrimientos; solo cerca de zonas inundadas. terrain.gdshader, level.gd (_terrain_mat).
+P0.2|Hecho|Al torso no hay pisadas; el vadeo depende de la velocidad física real (get_real_velocity). Quieto 4 s: 0 pasos, 0 ondas nuevas, vadeo silenciado; empujando una pared: igual. world.gd, player.gd.
+P0.3|Hecho|Altura libre mínima garantizada 2,45 m (antes 1,95 m en la abertura); medido 0 puntos bajo 2,3 m. Recorrido físico ida/vuelta caminando y corriendo: 130 celdas, 0 atascos, 0 golpes de techo (la vagoneta se movió a un apartadero porque dejaba 0,6–0,8 m de paso). level.gd (surf, CLEAR).
+P0.4|Hecho|Planta deformada hacia un contorno suavizado (esquinas y finales redondeados), vértices fundidos y normales suaves; colisión = malla visible. Revisar en partida manual las esquinas restantes. level.gd (_warp).
+P0.5|Hecho|Puesto de mantenimiento delimitado: banco envejecido con bastidor, panel apernado, luminaria con cable, estante y chaqueta con GPS en perchero. level.gd (_props_mine).
+P0.6|Hecho|Placas compactas mate con marco y pernos; postes al piso en la mina; cerramiento con cintas tensadas en la tronadura. level.gd (_sign, _barrier, _tape), base.gd.
+P0.7|Hecho|Tierra, roca y barro mezclados en una sola malla con máscaras suaves y ruido (sin cortes de celda). terrain.gdshader.
+P0.8|Hecho|Bug de escala global corregido (ductos-aro); ducto continuo con colgadores, cañería con bridas, lámparas antiguas rehechas. level.gd, base.gd, props.gd, build_props.py.
+P0.9|Hecho|Opciones y ajustes como interfaz 2D legible con mouse y teclado, estados elegido/confirmado, ESC; tablero apernado con escuadras; portapapeles en su clavo. menu.gd.
+P1.1|Hecho|Linterna 6.0 -> 3.2 con borde más suave; roca menos especular. Revisar a gusto en partida. player.gd, terrain.gdshader.
+P1.2|Hecho|Piedras agrupadas al pie de las paredes, fuera de rieles y del centro de la ruta; muebles de la mina asentados en el piso real. level.gd.
+P1.3|Parcial|Las labores antiguas solo tienen cajones de madera viejos (se quitaron un casillero y una caja metálica). La base moderna conserva malla, shotcrete y paneles. Falta más señalética envejecida en zonas mixtas.
+P1.4|Hecho|Ortografía corregida (qué pasó, lámpara, portátil, oxígeno, etc.); en la mochila no se usa ni combina nada durante la animación de apertura. world.gd.
+QA|Necesita revisión|Pruebas automáticas y capturas del juego real hechas; falta tu recorrido manual completo en pantalla completa.

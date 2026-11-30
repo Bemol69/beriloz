@@ -1,0 +1,10 @@
+Efectos de sonido descargados de Pixabay (https://pixabay.com/sound-effects/) el 18-11-2026 para la ambientacion de
+la zona 2. Licencia de contenido de Pixabay: uso gratuito, comercial incluido, sin atribucion obligatoria.
+drone          - Ancient Temple Horror Ambience - Dark Catacombs Atmosphere (Coghezzi) /sound-effects/film-special-effects-ncient-temple-horror-ambience-dark-catacombs-atmosphere-539976/
+latido_lento   - Slow Heartbeat (PWLPL)                               /sound-effects/film-special-effects-slow-heartbeat-sound-effect-521030/
+voces_eco      - Echo Voices (Alex_Jauk)                              /sound-effects/film-special-effects-echo-voices-227160/
+pasos_lejanos  - Creepy Distant Footsteps (DRAGON-STUDIO)             /sound-effects/film-special-effects-creepy-distant-footsteps-482883/
+susurro        - Creepy Whisper (DRAGON-STUDIO)                       /sound-effects/horror-creepy-whisper-472369/
+cadenas        - Heavy Chains Dragging (DRAGON-STUDIO)                /sound-effects/film-special-effects-heavy-chains-dragging-515264/
+lampara_gas    - Propane Lantern (freesound_community)                /sound-effects/film-special-effects-propane-lantern-34169/
+Conversion: tools/make_assets.py --zona2c -> godot/audio/z2_*.wav

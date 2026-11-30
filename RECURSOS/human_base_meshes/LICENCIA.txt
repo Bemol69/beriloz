@@ -1,0 +1,4 @@
+Human Base Meshes v1.2 - Blender Studio y comunidad de Blender
+Fuente: https://www.blender.org/download/demo-files/ (mirror oficial mirrors.dotsrc.org/blender/blender-demo/asset-bundles/)
+Licencia: CC0 1.0 (dominio publico) segun el README del paquete y los metadatos de cada asset.
+Uso comercial permitido sin atribucion. Descargado el 2026-11-13 para el trabajador del turno C (tools/build_worker.py).

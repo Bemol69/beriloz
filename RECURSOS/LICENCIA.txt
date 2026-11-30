@@ -1,0 +1,6 @@
+
+Sonidos entregados por el usuario (16-11-2026), mismo origen y licencia que el resto de sus sonidos:
+- Seleccionar Menu.mp3      -> godot/audio/menu_select.mp3 (elegir/confirmar en el menu)
+- Apagar Luces Menu.mp3     -> godot/audio/menu_apagar.mp3 (nueva partida)
+- Mochila equipar.mp3       -> godot/audio/mochila_equipar.mp3 (tomar la mochila por primera vez)
+- Respiracion cansado.mp3   -> godot/audio/respiracion_cansado.mp3 (quedarse sin aliento al correr)

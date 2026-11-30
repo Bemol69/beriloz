@@ -1,0 +1,8 @@
+Efectos de sonido descargados de Pixabay (https://pixabay.com/sound-effects/) el 15-11-2026.
+Licencia de contenido de Pixabay: uso gratuito, comercial incluido, sin atribucion obligatoria.
+Se revisaron con transcripcion automatica: ninguno trae voz, marca ni intro de autor
+(se descartaron "Access Granted" y "Access Denied" porque traen una voz diciendo la frase).
+puerta_corredera_b - Sliding Door (pixabay, 261122)          /sound-effects/film-special-effects-sliding-door-261122/
+puerta_mecanica    - Mechanical Door (pixabay, 386159)       /sound-effects/film-special-effects-mechanical-door-386159/
+tecla              - ATM Keypad Beep (Alex_Jauk)             /sound-effects/technology-atm-keypad-beep-481754/
+escaner_puerta     - DoorScan (freesound_community)          /sound-effects/film-special-effects-doorscan-102283/

@@ -1,0 +1,8 @@
+Efectos de sonido descargados de Pixabay (https://pixabay.com/sound-effects/) el 18-11-2026 para reemplazar
+los ambientes sintetizados (ruido generado por codigo que sonaba a estatica "ffff").
+Licencia de contenido de Pixabay: uso gratuito, comercial incluido, sin atribucion obligatoria.
+ventilacion      - Ventilation Ambience (Alex_Jauk)                     /sound-effects/film-special-effects-ventilation-ambience-221710/
+refrigerador     - Fridge Compressor Hum (freesound_community)          /sound-effects/technology-fridge-compressor-hum-20355/
+zumbido_tablero  - electrical hum G slightly sharp (freesound_community) /sound-effects/technology-electrical-hum-g-slightly-sharp-17887/
+Conversion: tools/make_assets.py --ambreal (bucle con fundido cruzado, WAV mono 44,1 kHz) -> godot/audio/amb_vent.wav,
+amb_fridge.wav, amb_panel.wav.

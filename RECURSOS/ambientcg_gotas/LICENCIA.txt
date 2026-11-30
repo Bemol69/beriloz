@@ -1,0 +1,4 @@
+Texturas de ambientCG (https://ambientcg.com), licencia CC0 1.0 (dominio publico, uso comercial libre).
+Descargadas el 16-11-2026.
+- Leaking014A (escurrimientos de agua) -> godot/textures/fx_gotas_rastro.png (mapa de alturas del rastro de las gotas en la visera)
+- Leaking016A, Leaking019A -> referencia, sin uso por ahora

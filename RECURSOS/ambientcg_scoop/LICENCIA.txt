@@ -1,0 +1,4 @@
+Texturas de ambientCG (https://ambientcg.com), licencia CC0 1.0 (dominio publico, uso comercial libre).
+Descargadas el 16-11-2026.
+- PaintedMetal001 (pintura amarilla rayada)  -> godot/textures/env/scoop_paint*.png (pintura del scoop)
+- PaintedMetal009 (pintura amarilla con oxido) -> guardada como referencia, sin uso por ahora

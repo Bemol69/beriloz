@@ -1,0 +1,18 @@
+Texturas descargadas para Beriloz (2026-11-13). Todas CC0 1.0 (dominio publico): uso comercial libre, sin atribucion obligatoria.
+
+Leather030/  y  Leather037/
+  Fuente: ambientCG - https://ambientcg.com/view?id=Leather030 , https://ambientcg.com/view?id=Leather037
+  Archivo: <id>_2K-JPG.zip (descargado de https://ambientcg.com/get?file=<id>_2K-JPG.zip)
+  Licencia: CC0 1.0 Universal (todo el catalogo de ambientCG es CC0)
+  Uso: poro y grano de la piel/caparazon (tools/make_textures.py -> skin_albedo/skin_normal). 037 queda de reserva.
+  Nota: el zip trae .blend/.usdc/.tres; no se usan ni se abren.
+
+sangre_oga/blood_splatter.png
+  Fuente: OpenGameArt "Liquid Splatter Pixel Texture" - https://opengameart.org/content/liquid-splatter-pixel-texture
+  Licencia: CC0 (segun la pagina). De reserva, no usado aun.
+  (blood_splatter_0.png es el mismo archivo, mismo tamano.)
+
+horror_sbs/
+  Fuente: Screaming Brain Studios, "Horror Texture Pack" 512x512 - https://opengameart.org/content/horror-texture-pack
+  Licencia: CC0 1.0 (ver horror_sbs/License.txt incluido en el paquete)
+  Uso: Stains 01-03 (costras de sangre seca) y 10-12 (chorreados) en el hueso; 11 y 07 en las plumas.

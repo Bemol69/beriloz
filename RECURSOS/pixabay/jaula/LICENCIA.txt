@@ -1,0 +1,14 @@
+Efectos de sonido descargados de Pixabay (https://pixabay.com/sound-effects/) el 18-11-2026 para la jaula del pique.
+Licencia de contenido de Pixabay: uso gratuito, comercial incluido, sin atribucion obligatoria.
+reja_pesada    - Gate-Heavy-OpenClose-WAV (freesound_community)      /sound-effects/film-special-effects-gate-heavy-openclose-wav-103288/
+reja_golpe     - Fence Gate Slammed (Alex_Jauk)                      /sound-effects/film-special-effects-fence-gate-slammed-227012/
+puerta_abre    - Opening Old Elevator Door (freesound_community)     /sound-effects/film-special-effects-opening-old-elevator-door-84624/
+puerta_cierra  - Old Elevator Door Closing (freesound_community)     /sound-effects/film-special-effects-old-elevator-door-closing-103917/
+golpe_puerta   - Closing large metal door-001 (AudioPapkin)          /sound-effects/film-special-effects-closing-large-metal-door-001-326819/
+montacargas    - Freight Elevator (freesound_community)              /sound-effects/film-special-effects-freight-elevator-33694/
+gemido1        - Groaning Metal (DRAGON-STUDIO)                      /sound-effects/film-special-effects-groaning-metal-511322/
+Conversion: tools/make_assets.py --jaula -> godot/audio/jaula_*.wav (recortes con fundido, WAV mono 44,1 kHz).
+Se mantiene jaula_llega.wav (bajada) del pasillo.
+tablero_cierre  - Cabinet Door Open (freesound_community)            /sound-effects/household-cabinet-door-open-100526/
+tablero_bisagra - Metal door hinges creaking (freesound_community)   /sound-effects/household-metal-door-hinges-creaking-102857/
+  -> godot/audio/tablero_abre.wav: clic del cierre + chirrido de bisagra metalica (puerta del gabinete del tablero).

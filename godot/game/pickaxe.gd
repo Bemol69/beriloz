@@ -1,0 +1,222 @@
+extends Node3D
+## Picota moderna en primera persona: Q la guarda o la saca, clic izquierdo da un golpe.
+## El golpe es fisico: alza, baja y en el instante del impacto se lanza un rayo desde la camara.
+## Las rocas sueltas (meta "inter" kind "rock") pierden resistencia, tiemblan, sueltan polvo y al final se parten.
+
+var world
+var cam: Camera3D
+var model: Node3D
+var out := false             # en la mano
+var swing_t := -1.0          # -1 sin golpe; 0..SW tiempo dentro del golpe
+var hit_done := false
+var bob := 0.0
+var dust_mat: StandardMaterial3D
+# golpe de picota real en 5 claves (posicion de la mano, giro): reposo -> alzada sobre el hombro derecho
+# (anticipacion lenta) -> mitad del arco -> impacto con la punta hacia abajo (rapido) -> rebote -> reposo
+const KEYS := [
+	[0.00, Vector3(0.34, -0.50, -0.50), Vector3(-0.55, 0.0, 0.42)],
+	[0.30, Vector3(0.30, 0.02, -0.18), Vector3(1.15, -0.15, 0.45)],
+	[0.37, Vector3(0.20, -0.06, -0.52), Vector3(0.0, -0.05, 0.25)],
+	[0.42, Vector3(0.06, -0.36, -0.60), Vector3(-1.38, 0.0, 0.06)],
+	[0.50, Vector3(0.08, -0.31, -0.57), Vector3(-1.18, 0.0, 0.08)],
+	[0.80, Vector3(0.34, -0.50, -0.50), Vector3(-0.55, 0.0, 0.42)],
+]
+const SW := 0.80             # duracion total del golpe
+const HIT_AT := 0.42         # instante del impacto
+const REST_P := Vector3(0.34, -0.50, -0.50)
+const REST_R := Vector3(-0.55, 0.0, 0.42)
+
+
+func setup(w, c: Camera3D) -> void:
+	world = w
+	cam = c
+	cam.add_child(self)
+	model = world.level.props.spawn("picota_moderna", self, Vector3.ZERO, 0.0)
+	# el mango se toma a 25 cm del extremo: se corre el modelo para que la mano quede en el origen
+	model.position = Vector3(0, -0.25, 0)
+	model.rotation.y = PI * 0.5          # la punta mira hacia adelante (la pala hacia atras)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(mi as MeshInstance3D).layers = 2
+	# la lampara del casco no la ilumina (a 30 cm la quemaba): luz suave propia que imita el rebote del haz
+	world.player.lamp.light_cull_mask = 0xFFFFF & ~2
+	var fill := OmniLight3D.new()
+	fill.light_cull_mask = 2
+	fill.light_color = Color(1.0, 0.93, 0.82)
+	fill.light_energy = 0.55
+	fill.omni_range = 2.0
+	fill.position = Vector3(-0.1, 0.35, 0.2)
+	add_child(fill)
+	visible = false
+	position = REST_P + Vector3(0, -0.6, 0)
+	rotation = REST_R
+	dust_mat = StandardMaterial3D.new()
+	dust_mat.albedo_color = Color(0.55, 0.47, 0.38, 0.6)
+	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 0.8))
+	gr.set_color(1, Color(1, 1, 1, 0.0))
+	gt.gradient = gr
+	gt.width = 64
+	gt.height = 64
+	dust_mat.albedo_texture = gt
+	dust_mat.vertex_color_use_as_albedo = true
+
+
+func toggle() -> void:
+	out = not out
+	visible = true
+	swing_t = -1.0
+	world.play("cierre" if not out else "rebuscar", -14.0, 1.3)
+
+
+func swing() -> void:
+	if not out or swing_t >= 0.0:
+		return
+	swing_t = 0.0
+	hit_done = false
+
+
+func _process(d: float) -> void:
+	if world == null:
+		return
+	var target_p := REST_P
+	var target_r := REST_R
+	if not out:
+		target_p = REST_P + Vector3(0, -0.7, 0.1)
+		if position.y < -0.85:
+			visible = false
+	if swing_t >= 0.0:
+		swing_t += d
+		var t := swing_t
+		var i := 0
+		while i < KEYS.size() - 2 and t > float(KEYS[i + 1][0]):
+			i += 1
+		var k0: Array = KEYS[i]
+		var k1: Array = KEYS[i + 1]
+		var u := clampf((t - float(k0[0])) / (float(k1[0]) - float(k0[0])), 0.0, 1.0)
+		match i:
+			0: u = 1.0 - pow(1.0 - u, 2.2)        # alzar: arranca rapido y frena arriba (anticipacion)
+			1, 2: u = pow(u, 1.8)                  # bajar: acelera hasta el impacto
+			_: u = smoothstep(0.0, 1.0, u)
+		position = (k0[1] as Vector3).lerp(k1[1], u)
+		rotation = (k0[2] as Vector3).lerp(k1[2], u)
+		if t >= HIT_AT and not hit_done:
+			hit_done = true
+			_impact()
+		if t >= SW:
+			swing_t = -1.0
+		return
+	# vaiven leve al caminar
+	bob += d * clampf(world.player.real_hs, 0.0, 5.0) * 1.6
+	target_p += Vector3(sin(bob) * 0.01, absf(cos(bob)) * 0.012, 0)
+	position = position.lerp(target_p, minf(1.0, d * 10.0))
+	rotation = rotation.lerp(target_r, minf(1.0, d * 10.0))
+
+
+func _impact() -> void:
+	var from := cam.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_transform.basis.z * 2.3, 1)
+	q.exclude = [world.player.get_rid()]
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		# golpe al aire: el silbido de la cabeza de acero (antes sonaba el cierre de la mochila; tools/make_swing.py)
+		world.play("swing", -12.0, randf_range(0.92, 1.08))
+		return
+	var pos: Vector3 = hit["position"]
+	var col: Object = hit["collider"]
+	world.play3d("pico", pos, -2.0, randf_range(0.95, 1.05))
+	world.make_noise(pos, 22.0)                    # los golpes se oyen lejos (el monstruo tambien)
+	_dust(pos, hit["normal"], 14)
+	world.player.shake(0.12)
+	if col is Node and (col as Node).has_meta("inter") and String((col as Node).get_meta("inter").get("kind", "")) == "rock":
+		_hit_rock(col as RigidBody3D, pos)
+
+
+func _hit_rock(rb: RigidBody3D, pos: Vector3) -> void:
+	var data: Dictionary = rb.get_meta("inter")
+	data["hp"] = int(data["hp"]) - 1
+	var mi: MeshInstance3D = rb.get_meta("mesh")
+	if int(data["hp"]) > 0:
+		# se agrieta: se achica un poco, tiembla y suelta esquirlas
+		var tw := create_tween()
+		var s0 := mi.scale
+		tw.tween_property(mi, "scale", s0 * 0.9, 0.05)
+		tw.tween_property(mi, "position", Vector3(randf_range(-0.03, 0.03), 0, randf_range(-0.03, 0.03)), 0.04)
+		tw.tween_property(mi, "position", Vector3.ZERO, 0.08)
+		_chips(pos, 3, 0.05)
+		return
+	# se parte: crujido y trozos que caen, polvo; los trozos medianos quedan para seguir picando
+	world.play3d("roca_rompe", rb.global_position, -3.0, randf_range(0.92, 1.08))
+	_dust(rb.global_position, Vector3.UP, 40)
+	if world.player.focus == rb:
+		world.set_focus(rb, null)
+		world.player.focus = null
+	world.level.break_rock(rb)
+
+
+func _chips(at: Vector3, n: int, size: float) -> void:
+	for i in n:
+		var b := RigidBody3D.new()
+		b.collision_layer = 0
+		b.collision_mask = 1
+		b.mass = 3.0
+		var cs := CollisionShape3D.new()
+		var sh := SphereShape3D.new()
+		var s := size * randf_range(0.5, 1.0)
+		sh.radius = s * 0.7
+		cs.shape = sh
+		b.add_child(cs)
+		var mi := MeshInstance3D.new()
+		mi.mesh = world.level.boulder_mesh(randi() % 1000)
+		mi.scale = Vector3.ONE * s
+		mi.material_override = world.level.mats["rock"]
+		b.add_child(mi)
+		world.level.add_child(b)
+		b.global_position = at + Vector3(randf_range(-0.2, 0.2), randf_range(0.05, 0.3), randf_range(-0.2, 0.2))
+		b.linear_velocity = Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5))
+		b.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+		# los trozos quedan en el piso como escombro (se congelan para no gastar fisica)
+		get_tree().create_timer(4.0).timeout.connect(func():
+			if is_instance_valid(b):
+				b.freeze = true)
+
+
+func _dust(at: Vector3, nrm: Vector3, amount: int) -> void:
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = nrm
+	pm.spread = 70.0
+	pm.initial_velocity_min = 0.4
+	pm.initial_velocity_max = 1.6
+	pm.gravity = Vector3(0, -1.2, 0)
+	pm.damping_min = 1.5
+	pm.damping_max = 3.0
+	pm.scale_min = 0.6
+	pm.scale_max = 2.2
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.4))
+	curve.add_point(Vector2(0.3, 1.0))
+	curve.add_point(Vector2(1, 0.0))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.alpha_curve = ct
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.12, 0.12)
+	q.material = dust_mat
+	p.draw_pass_1 = q
+	p.amount = amount
+	p.lifetime = 1.6
+	p.one_shot = true
+	p.explosiveness = 0.9
+	world.level.add_child(p)
+	p.global_position = at
+	p.emitting = true
+	get_tree().create_timer(2.5).timeout.connect(p.queue_free)

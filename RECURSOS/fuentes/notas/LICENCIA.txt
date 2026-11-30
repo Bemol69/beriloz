@@ -1,0 +1,6 @@
+Fuentes para las notas de papel del juego (descargadas de github.com/google/fonts, 2026-11-16).
+- Caveat.ttf (letra manuscrita)         SIL Open Font License 1.1 (ofl_caveat_OFL.txt)
+- ReenieBeanie.ttf (manuscrita rapida)  SIL Open Font License 1.1 (ofl_reeniebeanie_OFL.txt)
+- CourierPrime.ttf (impresora)          SIL Open Font License 1.1 (ofl_courierprime_OFL.txt)
+- SpecialElite.ttf (maquina de escribir) Apache License 2.0 (apache_specialelite_LICENSE.txt)
+Todas permiten uso comercial e incluirlas en un juego vendido.

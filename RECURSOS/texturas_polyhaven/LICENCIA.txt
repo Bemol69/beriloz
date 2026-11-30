@@ -1,0 +1,5 @@
+Texturas de Poly Haven (https://polyhaven.com), licencia CC0 1.0 (dominio publico).
+Uso comercial permitido, sin atribucion obligatoria.
+- plastered_stone_wall (30-11-2026): shotcrete de la zona 1 -> godot/textures/env/shot2*.png
+- quarry_wall (30-11-2026): roca vista de la zona 1 -> godot/textures/env/rock3*.png
+- (anteriores) concrete_floor_worn_001, rough_concrete, rock_wall_10, etc.

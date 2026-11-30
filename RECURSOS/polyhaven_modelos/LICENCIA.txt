@@ -1,0 +1,59 @@
+Modelos 3D de Poly Haven (https://polyhaven.com), licencia CC0 (dominio publico): uso comercial libre, sin atribucion.
+Descargados en gltf 1k a godot/models/polyhaven/<id>/.
+tool_cart                Tool Cart                        autores: Savva Zakharov  https://polyhaven.com/a/tool_cart
+metal_tool_chest         Metal Tool Chest                 autores: Yann Kervran, John Hutcheson  https://polyhaven.com/a/metal_tool_chest
+pipe_wrench              Pipe Wrench                      autores: Will Evarts  https://polyhaven.com/a/pipe_wrench
+sledgehammer_01          Sledgehammer 01                  autores: Dylan Guzman  https://polyhaven.com/a/sledgehammer_01
+spray_paint_bottles      Spray Paint Bottles              autores: James Ray Cock  https://polyhaven.com/a/spray_paint_bottles
+oil_tin                  Oil Tin                          autores: Niklas  https://polyhaven.com/a/oil_tin
+cement_bag               Cement Bag                       autores: PierreB3D  https://polyhaven.com/a/cement_bag
+rubber_boots             Rubber Boots                     autores: L  https://polyhaven.com/a/rubber_boots
+power_box_01             Power Box 01                     autores: Rico Cilliers, Yann Kervran  https://polyhaven.com/a/power_box_01
+metal_jerrycan           Metal Jerrycan                   autores: Sean Buckley  https://polyhaven.com/a/metal_jerrycan
+plastic_crate_01         Plastic Crate 01                 autores: PierreB3D  https://polyhaven.com/a/plastic_crate_01
+plastic_bottle_gallon    Plastic Bottle Gallon            autores: Rahul Chaudhary  https://polyhaven.com/a/plastic_bottle_gallon
+medical_box              Medical Box                      autores: Ulan Cabanilla  https://polyhaven.com/a/medical_box
+wooden_ladder_02         Wooden Ladder 02                 autores: JN_3DPRINTINGNERD  https://polyhaven.com/a/wooden_ladder_02
+portable_searchlight     Portable Searchlight             autores: Elijah Cragg  https://polyhaven.com/a/portable_searchlight
+screwdrivers_02          Screwdrivers 02                  autores: BKS  https://polyhaven.com/a/screwdrivers_02
+modified_thermos         Modified Thermos                 autores: Alex Weber  https://polyhaven.com/a/modified_thermos
+trashbag                 Trashbag                         autores: Benny Weimer  https://polyhaven.com/a/trashbag
+utility_box_02           Utility Box 02                   autores: James Ray Cock  https://polyhaven.com/a/utility_box_02
+WetFloorSign_01          Wet Floor Sign 01                autores: Fran Calvente  https://polyhaven.com/a/WetFloorSign_01
+hand_truck               Hand Truck                       autores: Mutanzom3D  https://polyhaven.com/a/hand_truck
+cardboard_box_01         Cardboard Box 01                 autores: Rahul Chaudhary  https://polyhaven.com/a/cardboard_box_01
+plastic_broom            Plastic Broom                    autores: L  https://polyhaven.com/a/plastic_broom
+dustpan                  Dustpan                          autores: Balen  https://polyhaven.com/a/dustpan
+ladder_sectioned_01      Ladder Sectioned 01              autores: MP  https://polyhaven.com/a/ladder_sectioned_01
+plastic_jerrycan         Plastic Jerrycan                 autores: Ulan Cabanilla  https://polyhaven.com/a/plastic_jerrycan
+industrial_pastic_container Industrial Plastic Container     autores: Galo Benivegna  https://polyhaven.com/a/industrial_pastic_container
+plastic_crate_03         Plastic Crate 03                 autores: Pacific Penguin  https://polyhaven.com/a/plastic_crate_03
+adjustable_wrench        Adjustable Wrench                autores: Mateusz Sadek  https://polyhaven.com/a/adjustable_wrench
+combination_wrench       Combination Wrench               autores: BKS  https://polyhaven.com/a/combination_wrench
+cross_pein_hammer        Cross Pein Hammer                autores: Tics  https://polyhaven.com/a/cross_pein_hammer
+pliers                   Pliers                           autores: PierreB3D  https://polyhaven.com/a/pliers
+screwdriver              Screwdriver                      autores: PierreB3D  https://polyhaven.com/a/screwdriver
+tongue_groove_pliers     Tongue & Groove Pliers           autores: BKS  https://polyhaven.com/a/tongue_groove_pliers
+rusted_hacksaw           Rusted Hacksaw                   autores: Dabou Master  https://polyhaven.com/a/rusted_hacksaw
+measuring_tape_01        Measuring Tape 01                autores: Kuutti Siitonen  https://polyhaven.com/a/measuring_tape_01
+flathead_screwdriver     Flathead Screwdriver             autores: Dylan Detwiller  https://polyhaven.com/a/flathead_screwdriver
+long_life_food           Long Life Food                   autores: Mia Pecina Zorko  https://polyhaven.com/a/long_life_food
+russian_food_cans_01     Russian Food Cans 01             autores: Kosan Aziz  https://polyhaven.com/a/russian_food_cans_01
+stone_01                 Stone 01                         autores: Dario Barresi, Rico Cilliers  https://polyhaven.com/a/stone_01
+rock_09                  Rock 09                          autores: Jenelle van Heerden  https://polyhaven.com/a/rock_09
+metal_office_desk        Metal Office Desk                autores: Ulan Cabanilla  https://polyhaven.com/a/metal_office_desk
+industrial_storage_cart  Industrial Storage Cart          autores: Jule Bielitz  https://polyhaven.com/a/industrial_storage_cart
+food_apple_01            Food Apple 01                    autores: Oliver Harries  https://polyhaven.com/a/food_apple_01
+plastic_thermos          Plastic Thermos                  autores: PierreB3D  https://polyhaven.com/a/plastic_thermos
+wooden_hammer_01         Wooden Hammer 01                 autores: James Ray Cock  https://polyhaven.com/a/wooden_hammer_01
+moon_rock_01             Moon Rock 01                     autores: Greg Zaal, Rico Cilliers, Jenelle van Heerden, Dario Barresi  https://polyhaven.com/a/moon_rock_01
+moon_rock_03             Moon Rock 03                     autores: Greg Zaal, Rico Cilliers, Jenelle van Heerden  https://polyhaven.com/a/moon_rock_03
+moon_rock_05             Moon Rock 05                     autores: Greg Zaal, Rico Cilliers, Jenelle van Heerden  https://polyhaven.com/a/moon_rock_05
+moon_rock_06             Moon Rock 06                     autores: Greg Zaal, Jenelle van Heerden, Rico Cilliers  https://polyhaven.com/a/moon_rock_06
+magnifying_glass_01      Magnifying Glass 01              autores: Nazar Borodavka  https://polyhaven.com/a/magnifying_glass_01
+food_apple_01            Food Apple 01                    autores: Oliver Harries  https://polyhaven.com/a/food_apple_01
+bananas                  Bananas                          autores: Alexander Shulha  https://polyhaven.com/a/bananas
+hamburger_buns           Hamburger Buns                   autores: Alexander Shulha  https://polyhaven.com/a/hamburger_buns
+croissant                Croissant                        autores: Greg Zaal, Dario Barresi  https://polyhaven.com/a/croissant
+lemon                    Lemon                            autores: Kuutti Siitonen  https://polyhaven.com/a/lemon
+long_life_food_es        copia de long_life_food con las etiquetas repintadas en espanol (tools/make_food_es.py)

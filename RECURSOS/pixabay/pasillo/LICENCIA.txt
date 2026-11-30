@@ -1,0 +1,10 @@
+Efectos de sonido descargados de Pixabay (https://pixabay.com/sound-effects/) el 15-11-2026.
+Licencia de contenido de Pixabay: uso gratuito, comercial incluido, sin atribucion obligatoria.
+Se revisaron con transcripcion automatica: ninguno trae voz, marca ni intro de autor.
+alarma_industrial   - Industrial Alarm (freesound_community)            /sound-effects/film-special-effects-industrial-alarm-95068/
+alarma_reverb       - Emergency alarm with Reverb (freesound_community) /sound-effects/film-special-effects-emergency-alarm-with-reverb-29431/
+fuga_aire           - Air Hiss (freesound_community)                     /sound-effects/film-special-effects-air-hiss-102406/
+transformador       - Power Transformer Waterloo Station London-2 (freesound_community) /sound-effects/technology-power-transformer-waterloo-station-london-2-18174/
+fluorescente        - Fluorescent light buzzing (freesound_community)    /sound-effects/film-special-effects-fluorescent-light-buzzing-98373/
+jaula_montacargas   - Freight Elevator (freesound_community)             /sound-effects/film-special-effects-freight-elevator-33694/
+ambiente_industrial - Industrial Ambience (Alex_Jauk)                    /sound-effects/technology-industrial-ambience-223058/

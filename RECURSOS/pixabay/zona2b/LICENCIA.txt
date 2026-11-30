@@ -1,0 +1,19 @@
+Efectos de sonido descargados de Pixabay (https://pixabay.com/sound-effects/) el 18-11-2026 para la zona 2
+(persecucion del demonio y bajada por la escalera). Licencia de contenido de Pixabay: uso gratuito, comercial
+incluido, sin atribucion obligatoria.
+persecucion    - Horror Chase (freesound_community)                  /sound-effects/horror-horror-chase-34447/
+violin         - Scary Violin (DRAGON-STUDIO)                         /sound-effects/horror-scary-violin-382735/
+piano          - Horror Piano (SimpleSound)                           /sound-effects/film-special-effects-horror-piano-443326/
+grito_demonio  - Demonic_Screech_01 (EstudioCoati)                    /sound-effects/horror-demonic-screech-01-502919/
+banshee        - Banshee screaming sound effect (DRAGON-STUDIO)       /sound-effects/horror-banshee-screaming-sound-effect-312864/
+Conversion: tools/make_assets.py --zona2b -> godot/audio/persecucion.wav (bucle con violin encima),
+demonio_grito.wav (screech + banshee), piano_bajada.wav.
+caida_cuerpo   - Heavy Body Fall (Universfield)                       /sound-effects/film-special-effects-heavy-body-fall-352446/
+hueso          - Bone Break (Universfield)                            /sound-effects/film-special-effects-bone-break-191978/
+madera_quiebra - Breaking Wood (DRAGON-STUDIO)                        /sound-effects/film-special-effects-breaking-wood-356120/
+caida_riser    - Long Riser Hit PS-002 (AudioPapkin)                  /sound-effects/film-special-effects-long-riser-hit-ps-002-336718/
+  -> godot/audio/escalera_quiebra.wav, caida_impacto.wav (cuerpo + hueso), caida_viento.wav (bajada).
+lamida         - Lick (freesound_community)                           /sound-effects/film-special-effects-lick-7155/
+risa_demonio   - Demonic Spirit Voice - Sinister Laughter (PhatPhrogStudio) /sound-effects/horror-demonic-spirit-voice-sinister-laughter-487002/
+sangre         - Blood Splatter (Universfield)                        /sound-effects/film-special-effects-blood-splatter-122253/
+  -> demonio_lame.wav, demonio_risa.wav (grave, para el baile), golpe_sangre.wav (golpe + salpicadura).

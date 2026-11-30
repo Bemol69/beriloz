@@ -1,0 +1,15 @@
+Sonidos descargados de Pixabay (https://pixabay.com/sound-effects/) el 16-11-2026.
+Licencia: Pixabay Content License — uso gratis, también comercial, sin atribución obligatoria.
+(No se revenden sueltos: van integrados en el juego.)
+
+casco_cae.mp3      "Helmet drop Impact" (freesound_community)
+                   https://pixabay.com/sound-effects/film-special-effects-helmet-drop-impact-19932/
+gota_plastico.mp3  "FXSaSc Water Drip On Plastic Tarpaulin" (freesound_community)
+                   https://pixabay.com/sound-effects/film-special-effects-fxsasc-water-drip-on-plastic-tarpaulin-27552/
+gota_plastico2.mp3 "dripping water plastic slow wood tap" (freesound_community)
+                   https://pixabay.com/sound-effects/household-dripping-water-plastic-slow-wood-tap-31928/
+gota_simple.mp3    "Water Drip" (freesound_community)
+                   https://pixabay.com/sound-effects/film-special-effects-water-drip-45622/
+
+En el juego (godot/audio/): casco_cae.wav, casco_cae2.wav (golpes recortados del primero),
+gota_casco_1..4.wav (gotas sueltas recortadas de los dos de plastico).

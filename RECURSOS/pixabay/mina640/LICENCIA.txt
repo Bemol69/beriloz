@@ -1,0 +1,13 @@
+Efectos de sonido descargados de Pixabay (https://pixabay.com/sound-effects/) el 16-11-2026 para el nivel -640.
+Licencia de contenido de Pixabay: uso gratuito, comercial incluido, sin atribucion obligatoria.
+telefono      - Telephone Ring (old German W48) (freesound_community)     /sound-effects/household-telephone-ring-old-german-w48-83246/
+golpes_metal  - Knocking on metal door (freesound_community)             /sound-effects/film-special-effects-knocking-on-metal-door-104372/
+ventilador    - Industrial Fan (freesound_community)                     /sound-effects/technology-industrial-fan-34571/
+viento_grieta - Cavewind Ambience (Alex_Jauk)                            /sound-effects/nature-cavewind-ambience-271124/
+metal_cruje   - Creaking Metal (freesound_community)                     /sound-effects/film-special-effects-creaking-metal-28486/
+estatica      - FM Radio Static (freesound_community)                    /sound-effects/film-special-effects-fm-radio-static-82334/
+grava_cae     - Gravel Stone Dirt Debris Falling Small 1 3 (freesound_community) /sound-effects/film-special-effects-gravel-stone-dirt-debris-falling-small-1-3-36216/
+chapoteo      - Water Splash 02 (Universfield)                           /sound-effects/nature-water-splash-02-352021/
+breaker       - Breaker Switch (freesound_community)                     /sound-effects/film-special-effects-breaker-switch-45684/
+Conversion: ffmpeg a WAV mono 44,1 kHz con normalizacion de volumen (godot/audio/<nombre>.wav).
+grito_mujer   - Scary Woman Scream Ultra Realistic (Virtual_Vibes)     /sound-effects/film-special-effects-scary-woman-scream-ultra-realistic-379378/  (18-11, -> grito_lejano.wav: filtrado + ecos de galeria, muy lejano)

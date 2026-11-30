@@ -1,0 +1,4 @@
+Pictogramas de seguridad ISO 7010 desde Wikimedia Commons (miniaturas PNG de los SVG).
+Los archivos ISO_7010_* de Commons estan marcados como dominio publico (no alcanzan umbral de originalidad / PD-shape): uso comercial libre.
+Descargados el 15-11-2026: M014 casco, M008 calzado, M003 protector auditivo, E004 telefono de emergencia, W012 riesgo electrico, M016 mascarilla.
+Uso: tools/make_labels.py (carteles de EPP y avisos).
