@@ -11,6 +11,7 @@ Laminas (A3 apaisado, PDF vectorial):
   E-01  Planta electrica, estacion operativa (1:50)
   E-02  Planta electrica, sala de control de acceso y vestibulo (1:75)
   E-03  Diagramas unifilares TD-1 y TD-2 y cuadro de cargas
+  E-04  Planta electrica y sostenimiento, pasillo de acceso (1:125)
 Salida: BERILOZ_Planos_Zona1.pdf (raiz) y renders/planos/*.png
 
 Uso: python tools/make_planos_zona1.py
@@ -556,6 +557,8 @@ def elec(s, box, rot=False):
         t = o['tipo']
         if t in ('emt', 'coraza'):
             pts = [(p[0], p[2]) for p in o['pts']]
+            if box == SALA and any(p[1] < -1.0 for p in pts):
+                continue
             if not any(box[0] - 0.5 <= p[0] <= box[1] + 0.5 and box[2] - 0.5 <= p[1] <= box[3] + 0.5 for p in pts):
                 continue
             col = ccol(o.get('circ', ''))
@@ -563,7 +566,7 @@ def elec(s, box, rot=False):
             s.poly(pts, w, col, [3, 1.5] if t == 'coraza' else None)
     for o in obra:
         t = o['tipo']
-        if t in ('emt', 'coraza', 'boveda'):
+        if 'pos' not in o:
             continue
         x, y, z = o['pos']
         if not (box[0] - 0.3 <= x <= box[1] + 0.3 and box[2] - 0.3 <= z <= box[3] + 0.3):
@@ -776,6 +779,66 @@ def sheet_E03(c):
     c.showPage()
 
 
+# ------------------------------------------------------------------ E-04 pasillo de acceso (girada, 1:125)
+def sheet_E04(c):
+    s = SheetRot(c, 'E-04', 'PLANTA ELÉCTRICA Y SOSTENIMIENTO · PASILLO DE ACCESO', '1:125')
+    s.frame()
+    s.view(40 * mm, 200 * mm, 125, 7.6, -37.0)
+    XA, XB, ZN, ZS = 8.8, 11.8, -36.0, 2.0
+    NX0, NX1, NZ0, NZ1 = 11.8, 13.7, -27.4, -23.0
+    hatch_wall(s, (XA, ZS), (XA, ZN), 'shot', 0.25)
+    hatch_wall(s, (XB, ZN), (XB, NZ0), 'shot', 0.25)
+    hatch_wall(s, (XB, NZ1), (XB, ZS), 'shot', 0.25)
+    hatch_wall(s, (XB, NZ0), (NX1, NZ0), 'shot', 0.25)
+    hatch_wall(s, (NX1, NZ0), (NX1, NZ1), 'shot', 0.25)
+    hatch_wall(s, (NX1, NZ1), (XB, NZ1), 'shot', 0.25)
+    # cerchas cada 6 m
+    z = ZN + 3.0
+    while z < ZS - 1.0:
+        s.line((XA, z), (XB, z), 1.2, colors.Color(0.2, 0.2, 0.2))
+        s.text(XA - 0.35, z, 'M', 6, GREY, 'NB')
+        z += 6.0
+    # cuneta, escalerilla y ramal del nicho
+    s.rect(XB - 0.38, ZN, XB - 0.02, ZS, 0.25, GREY, None, [1, 1])
+    for za, zb in ((ZN + 0.15, -18.4), (-15.4, -2.4)):
+        s.rect(XB - 0.47, za, XB - 0.17, zb, 0.4, GREY)
+    s.rect(11.65, -24.9, 13.65, -24.6, 0.4, GREY)
+    # mensajero por la clave
+    s.line((10.3, ZN + 1.0), (10.3, ZS - 2.0), 0.7, CIRC['R1'], [5, 1.5, 1, 1.5])
+    furniture(s, (XA, NX1, ZN, ZS), LIGHT)
+    elec(s, (XA - 0.2, NX1 + 0.2, ZN, ZS))
+    for o in DATA['obra']:
+        if o['tipo'] == 'luz_emergencia':
+            x, y, z = o['pos']
+            px, py = s.P(x, z)
+            c.setFillColor(colors.Color(0.85, 0.15, 0.1))
+            c.rect(px - 2.2 * mm, py - 1.2 * mm, 4.4 * mm, 2.4 * mm, stroke=0, fill=1)
+    for lz in [ZN + 2 + 5 * k for k in range(8)]:
+        s.rect(9.67, lz - 0.05, 10.93, lz + 0.05, 0.5, INK, colors.Color(1, 1, 0.75))
+    for x, z, t in ((12.75, -25.2, 'S/E S-2 13,2/0,4 kV'), (13.3, -23.6, 'TAB. S/E'), (12.9, -27.0, 'CE-2'), (11.2, -31.2, 'sensor'),
+                    (8.6, -26.6, 'teléfono'), (10.3, -36.9, '← recepción (TD-2)'), (10.3, 3.0, 'a estación (TD-1)')):
+        s.text(x, z, t, 6.5, INK, 'NB')
+    for pk in (6, 15, 22, 30):
+        s.text(XA + 0.25, ZS - pk, 'PK 0+%03d' % pk, 5.5, GREY, 'N', 90)
+    legend(c, 30 * mm, 120 * mm, [
+        (CIRC['R1'], [5, 1.5, 1, 1.5], 'Mensajero de acero por la clave + cable de alumbrado 3x1,5'),
+        (INK, None, 'Alimentadores S/E (EMT 40): TD-1, TD-2 y nivel -640'),
+        (CIRC['R3'], None, 'Sensor de gases (EMT 16)'),
+        (CIRC['R1'], None, 'Equipos autónomos de emergencia (rojo)'),
+        (GREY, None, 'Escalerilla 300 mm en ménsulas, h 2,55 m; ramal del nicho h 2,72 m'),
+        (colors.Color(0.2, 0.2, 0.2), None, 'M: marco de acero W150 curvado cada 6,0 m'),
+    ])
+    label_box(s, 150 * mm, 125 * mm, [
+        'NOTAS',
+        'Galería 3,00 m de ancho, hastiales 2,60 m, bóveda con clave a 3,45 m.',
+        'Marcos de viga doble T de 150 mm curvados en frío, placa base con 4',
+        'pernos, empalme apernado en la clave y cuñas de madera contra la roca.',
+        'Luminarias LED IP65 cada 5 m colgadas en V del mensajero (cadenas).',
+        'Frente al nicho la escalerilla cuelga de trapecios (sin muro).',
+        'Cables de MT de los aisladores del transformador suben al ramal.'], 113)
+    c.showPage()
+
+
 def main():
     c = canvas.Canvas(OUT, pagesize=landscape(A3))
     c.setTitle('BERILOZ · Planos zona 1')
@@ -785,11 +848,12 @@ def main():
     sheet_E01(c)
     sheet_E02(c)
     sheet_E03(c)
+    sheet_E04(c)
     c.save()
     import fitz
     d = fitz.open(OUT)
     odir = os.path.join(ROOT, 'renders', 'planos')
-    names = ['A-01', 'A-02', 'A-03', 'E-01', 'E-02', 'E-03']
+    names = ['A-01', 'A-02', 'A-03', 'E-01', 'E-02', 'E-03', 'E-04']
     for i, pg in enumerate(d):
         pg.get_pixmap(dpi=110).save(os.path.join(odir, names[i] + '.png'))
     print('PLANOS', OUT)

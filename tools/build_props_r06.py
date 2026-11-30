@@ -412,6 +412,31 @@ def colgador():
     prop('colgador', p)
 
 
+def luz_emergencia():
+    """equipo autonomo de emergencia de muro: caja con bateria, rejilla, LED rojo de carga, dos focos
+    orientables con aro y lente, prensaestopa arriba. Pivote en el muro, frente +Y."""
+    W, D, H = 0.3, 0.075, 0.13
+    p = [box((W, D, H), (0, D / 2, 0), PLW, 0.012, segs=3),
+         box((W - 0.03, 0.004, 0.05), (0, D + 0.001, -0.02), mat('rejilla_em', '#3A3C3D', 0.6), 0.002),
+         cyl(0.004, 0.004, (0.11, D + 0.002, 0.04), LEDR, (90, 0, 0), 10),
+         box((0.07, 0.003, 0.018), (-0.07, D + 0.001, 0.04), PAPER, 0.001),
+         cyl(0.011, 0.018, (0.1, 0.035, H / 2 + 0.008), PCF, n=12)]
+    for sx in (-1, 1):
+        x = sx * 0.085
+        p.append(box((0.03, 0.03, 0.035), (x, D + 0.012, H / 2 - 0.02), PLW, 0.006))      # rotula
+        head = cyl(0.036, 0.065, (0, 0, 0), PLW, n=24, bev=0.006)
+        head.rotation_euler = (radians(90 - 25), 0, radians(-sx * 15))
+        head.location = (x, D + 0.05, H / 2 + 0.005)
+        p.append(head)
+        lens = cyl(0.029, 0.006, (0, 0, 0), mat('lente_em', '#DDE6EE', 0.15, 0.0, 0.6), n=24)
+        lens.rotation_euler = (radians(90 - 25), 0, radians(-sx * 15))
+        dv = Vector((math.sin(radians(-sx * 15)) * -1, math.cos(radians(25)), -math.sin(radians(25))))
+        lens.location = Vector((x, D + 0.05, H / 2 + 0.005)) + dv.normalized() * 0.032
+        p.append(lens)
+    prop('luz_emergencia', p)
+
+
+luz_emergencia()
 enchufe_doble()
 enchufe_ind('enchufe_ind_azul', IECB, 0.03, 3)
 enchufe_ind('enchufe_ind_rojo', IECR, 0.038, 5)

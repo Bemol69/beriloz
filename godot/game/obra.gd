@@ -228,8 +228,15 @@ func _vault_n(v: Dictionary, x: float, z: float) -> Vector3:
 	return n.normalized()
 
 
+var ceil_fn: Array = []             # (30-11) otras bovedas (pasillo, nicho): Callable(x, z) -> altura o -1
+
+
 ## Altura del cielo de la excavacion en (x, z) (para colgadores y bajadas); -1 si no hay boveda
 func ceil_at(x: float, z: float) -> float:
+	for f: Callable in ceil_fn:
+		var hh: float = f.call(x, z)
+		if hh > 0.0:
+			return hh
 	for v: Dictionary in vaults:
 		if x >= float(v["x0"]) - 0.01 and x <= float(v["x1"]) + 0.01 and z >= float(v["z0"]) - 0.01 and z <= float(v["z1"]) + 0.01:
 			var n := _vault_n(v, x, z)
@@ -547,6 +554,58 @@ func _hanger(p: Vector3, r: float, dir: Vector3) -> void:
 	b.add_child(rod)
 	# abrazadera de perfil (U) que toma el tubo bajo la varilla
 	b._batch("abrazadera_emt", Transform3D(Basis(dir, Vector3.UP.cross(dir).normalized(), Vector3.UP), p + Vector3(0, r, 0)), {}, "emt")
+
+
+## Barrido de un perfil de seccion rectangular a lo largo de 'path' (vigas, perfiles). En cada punto el
+## perfil se orienta con 'ups[i]' (eje u de la seccion) y el eje v = tangente x u. Caras planas (aristas vivas
+## de acero laminado). u0..u1, v0..v1 = rectangulo de la seccion en metros.
+func sweep_rect(path: Array, ups: Array, u0: float, u1: float, v0: float, v1: float, m: Material, shadow := true) -> void:
+	var st := _st_for(m, shadow)
+	var n := path.size()
+	var rings := []
+	for i in n:
+		var p: Vector3 = path[i]
+		var tg: Vector3
+		if i == 0:
+			tg = ((path[1] as Vector3) - p).normalized()
+		elif i == n - 1:
+			tg = (p - (path[i - 1] as Vector3)).normalized()
+		else:
+			tg = ((path[i + 1] as Vector3) - (path[i - 1] as Vector3)).normalized()
+		var u: Vector3 = (ups[i] as Vector3)
+		u = (u - tg * u.dot(tg)).normalized()
+		var v := tg.cross(u)
+		rings.append([p + u * u0 + v * v0, p + u * u1 + v * v0, p + u * u1 + v * v1, p + u * u0 + v * v1])
+	for i in n - 1:
+		for k in 4:
+			var k2 := (k + 1) % 4
+			var q := [rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]]
+			var fn: Vector3 = ((q[1] as Vector3) - q[0]).cross((q[3] as Vector3) - q[0])
+			var cen: Vector3 = ((path[i] as Vector3) + (path[i + 1] as Vector3)) * 0.5
+			var mid: Vector3 = ((q[0] as Vector3) + q[2]) * 0.5
+			var order := [0, 1, 2, 0, 2, 3] if fn.dot(mid - cen) < 0.0 else [0, 2, 1, 0, 3, 2]
+			var nn := fn.normalized() * (1.0 if fn.dot(mid - cen) > 0.0 else -1.0)
+			for idx in order:
+				st.set_normal(nn)
+				st.set_uv(Vector2(float(k), float(i)) * 0.1)
+				st.add_vertex(q[idx])
+	# tapas
+	for e in [0, n - 1]:
+		var r: Array = rings[e]
+		var tg2: Vector3 = ((path[1] as Vector3) - (path[0] as Vector3)).normalized() * -1.0 if e == 0 else ((path[e] as Vector3) - (path[e - 1] as Vector3)).normalized()
+		var fn2: Vector3 = ((r[1] as Vector3) - r[0]).cross((r[3] as Vector3) - r[0])
+		var order2 := [0, 1, 2, 0, 2, 3] if fn2.dot(tg2) < 0.0 else [0, 2, 1, 0, 3, 2]
+		for idx in order2:
+			st.set_normal(tg2)
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(r[idx])
+
+
+## Viga doble T (alas de bf x tf, alma de tw) barrida por 'path'; el alma va segun 'ups' (canto h)
+func ibeam(path: Array, ups: Array, h: float, bf: float, tw: float, tf: float, m: Material) -> void:
+	sweep_rect(path, ups, h * 0.5 - tf, h * 0.5, -bf * 0.5, bf * 0.5, m)
+	sweep_rect(path, ups, -h * 0.5, -h * 0.5 + tf, -bf * 0.5, bf * 0.5, m)
+	sweep_rect(path, ups, -h * 0.5 + tf, h * 0.5 - tf, -tw * 0.5, tw * 0.5, m)
 
 
 ## Coraza flexible (bajada desde la escalerilla a una caja): curva suave por los puntos dados

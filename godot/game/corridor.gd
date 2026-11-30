@@ -25,6 +25,9 @@ const VEST_H := 2.7
 const VEST_RISE := 0.6                              # (30-11) flecha de la boveda del vestibulo
 const ROOM_RISE := 0.75                             # (30-11) flecha de la boveda de la sala de control de acceso
 var guard_ddz := 0.0                                # (30-11) corrimiento del escritorio del guardia (obra lo usa)
+const LUM_Y := 3.0                                  # (30-11) luminarias del pasillo: cuelgan del mensajero de la clave
+var lum_z: Array = []                               # (30-11) z de cada luminaria del pasillo (obra las conecta)
+var dmg_lum: Node3D                                 # (30-11) la luminaria del tramo danado (cuelga de una cadena)
 const ENTRY_X := 10.1                               # eje de la puerta hermetica del vestibulo
 const START := Vector3(10.1, 0.1, -46.4)             # aqui despierta el jugador, mirando la puerta
 const GUARD_SPOT := Vector3(10.3, 0.0, -37.4)       # el CENTINELA tapa la puerta al pasillo
@@ -84,6 +87,7 @@ func build(base) -> void:
 	floor_mat = b.grime_floor(false, 0.62)
 	var so_prev: float = level.sign_standoff
 	level.sign_standoff = 0.1          # los muros llevan malla: los letreros van sobre ella, en escuadras
+	b.obra.ceil_fn.append(_ceil_at)
 	_shell()
 	_vestibule()
 	_room()
@@ -536,10 +540,10 @@ func _shell() -> void:
 	# (25-11) boveda continua: una sola malla curva con normales suaves (antes siete fajas planas que se leian
 	# como recortes rectangulares). El shotcrete ondula con ruido en 3D, asi no hay costuras entre tramos.
 	var hw := (XB - XA) * 0.5
-	_vault(hw, L, 0.0, 0.05, b.M["shot"], 36, int(L * 3))
+	_vault(hw, L, 0.0, 0.05, b.M["shot"], 48, int(L * 12))
 	b._col_box(Vector3(XB - XA + 1.0, 0.3, L), Vector3(CXc, CROWN + 0.15, cz))
 	# malla del techo sobre la boveda (apernada): misma curva, 4 cm por dentro
-	var mi: MeshInstance3D = _vault(hw - 0.04, L, 0.04, 0.0, malla, 24, 2)
+	var mi: MeshInstance3D = _vault(hw - 0.015, L, 0.015, 0.0, malla, 48, int(L * 4))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# marcos de refuerzo (cerchas de acero) cada 6 m, apoyados en placas
 	var z := SET_Z0
@@ -602,7 +606,12 @@ func _vault(hw: float, L: float, inset: float, amp: float, mat: Material, na: in
 			var a := PI * float(i) / na
 			var p := Vector3(CXc - hw * cos(a), WALL_H + hh * sin(a), z)
 			var out := Vector3(-cos(a) / hw, sin(a) / maxf(0.05, hh), 0.0).normalized()
-			if amp > 0.0:
+			if b.obra != null:
+				# (30-11) relieve real del proyectado (mismo que muros y bovedas de la zona 1); la malla lo sigue
+				var fade2 := clampf(minf(a, PI - a) / 0.12, 0.0, 1.0)
+				var q := Vector3(CXc - (hw + inset) * cos(a), WALL_H + (hh + inset) * sin(a), z)
+				p = q - out * inset - out * float(b.obra.shot_offset(q, -out)) * fade2
+			elif amp > 0.0:
 				var fade := clampf(minf(a, PI - a) / 0.25, 0.0, 1.0)
 				var nn: float = b.noise.get_noise_3dv(p) + 0.45 * b.noise.get_noise_3dv(p * 2.7)
 				p -= out * (nn * amp + amp * 0.3) * fade
@@ -644,29 +653,63 @@ func _round_corners() -> void:
 
 
 func _steel_set(z: float) -> void:
-	## cercha de perfil: dos pies derechos contra los muros y un arco poligonal bajo la boveda
-	# acero pintado negro con desconchados, polvo y mugre (pipe_paint.gdshader, pedido 18-11)
+	## (30-11) marco de acero como se fabrica: viga doble T de 150 mm curvada en frio (pies derechos + arco en
+	## una sola pieza con empalme apernado en la clave), placas base con pernos al piso, cuñas de madera entre
+	## el ala exterior y la roca cada ~0,7 m y tirantes a la cercha vecina. Antes: siete cajas rectas.
 	if not b.M.has("cercha"):
 		b.M["cercha"] = P.pipe_paint(Color(0.13, 0.13, 0.125), false, 1.6)
 	var steel: Material = b.M["cercha"]
-	var hw := (XB - XA) * 0.5 - 0.1
-	for sx in [-1.0, 1.0]:
+	var H := 0.15                                   # canto de la viga
+	var hw := (XB - XA) * 0.5 - 0.1 - H * 0.5      # eje de la viga
+	var rise := CROWN - WALL_H - 0.1 - H * 0.5
+	var niche := z > NICHE.z and z < NICHE.w
+	var path := []
+	var ups := []
+	# pie poniente (sube), arco, pie oriente (baja); 'up' = hacia la roca
+	for k in 6:
+		path.append(Vector3(CXc - hw, WALL_H * float(k) / 5.0, z))
+		ups.append(Vector3.LEFT)
+	for i in range(1, 32):
+		var a := PI * float(i) / 32.0
+		var p := Vector3(CXc - hw * cos(a), WALL_H + rise * sin(a), z)
+		path.append(p)
+		ups.append(Vector3(-cos(a) / hw, sin(a) / rise, 0.0).normalized())
+	path.append(Vector3(CXc + hw, WALL_H, z))
+	ups.append(Vector3.RIGHT)
+	if not niche:
+		for k in range(1, 6):
+			path.append(Vector3(CXc + hw, WALL_H * (1.0 - float(k) / 5.0), z))
+			ups.append(Vector3.RIGHT)
+	b.obra.ibeam(path, ups, H, 0.15, 0.008, 0.011, steel)
+	# placas base con 4 pernos de anclaje
+	var galv: Material = P.mats["M_galv"]
+	for sx in ([-1.0] if niche else [-1.0, 1.0]):
 		var x: float = CXc + sx * hw
-		if sx > 0 and z > NICHE.z and z < NICHE.w:
-			continue
-		b._flat_box(Vector3(0.14, WALL_H, 0.12), Vector3(x, WALL_H * 0.5, z), steel)
-		b._flat_box(Vector3(0.3, 0.02, 0.3), Vector3(x, 0.01, z), steel)
-	var K := 7
-	for i in K:
-		var a0 := PI * float(i) / K
-		var a1 := PI * float(i + 1) / K
-		var p0 := Vector3(CXc - hw * cos(a0), WALL_H + (CROWN - WALL_H - 0.12) * sin(a0), z)
-		var p1 := Vector3(CXc - hw * cos(a1), WALL_H + (CROWN - WALL_H - 0.12) * sin(a1), z)
-		var d := p1 - p0
-		# (25-11) tramos alternados 3 mm mas gruesos: en las uniones las caras de dos tramos coincidian y parpadeaban
-		var th := 0.12 + 0.006 * float(i % 2)
-		var mi: MeshInstance3D = b._flat_box(Vector3(d.length() + 0.04, 0.14 + 0.006 * float(i % 2), th), (p0 + p1) * 0.5, steel)
-		mi.rotation.z = atan2(d.y, d.x)
+		b._flat_box(Vector3(0.26, 0.016, 0.26), Vector3(x, 0.008, z), steel)
+		for dx in [-0.09, 0.09]:
+			for dz in [-0.09, 0.09]:
+				b._flat_box(Vector3(0.024, 0.02, 0.024), Vector3(x + dx, 0.026, z + dz), galv)
+	if niche:
+		# frente al nicho la cercha descarga en una mensula apernada al hastial (sin pie derecho)
+		b._flat_box(Vector3(0.2, 0.24, 0.2), Vector3(CXc + hw + 0.02, WALL_H - 0.12, z), steel)
+	# empalme en la clave: dos placas con 4 pernos
+	for sz in [-1.0, 1.0]:
+		b._flat_box(Vector3(0.22, 0.16, 0.012), Vector3(CXc, WALL_H + rise, z + sz * 0.081), steel)
+	# cuñas de madera (encostillado) entre el ala exterior y el shotcrete
+	if not b.M.has("cuna"):
+		b.M["cuna"] = P.textured("wood", Color(0.55, 0.45, 0.35), 0.9, 0.0, 2.0)
+	for i in range(1, 9):
+		var a2 := PI * float(i) / 9.0
+		var u := Vector3(-cos(a2) / hw, sin(a2) / rise, 0.0).normalized()
+		var p2 := Vector3(CXc - hw * cos(a2), WALL_H + rise * sin(a2), z) + u * (H * 0.5)
+		var gap := 0.06
+		var w := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.09, gap + 0.04, 0.12)
+		w.mesh = bm
+		w.material_override = b.M["cuna"]
+		b.add_child(w)
+		w.global_transform = Transform3D(Basis(Vector3.BACK.cross(u).normalized(), u, Vector3.BACK).rotated(u, 0.15 * float(i % 3 - 1)), p2 + u * (gap * 0.5))
 
 
 # ------------------------------------------------------------------ redes de servicio a lo largo
@@ -748,8 +791,12 @@ func _services() -> void:
 	var i := 0
 	while zz2 < ZS - 1.0:
 		var dmg := absf(zz2 - DAMAGE_Z) < 2.6
+		lum_z.append(zz2)
 		if dmg:
-			var fx: Node3D = P.spawn("luz_lineal", b, Vector3(CXc, CROWN - 0.12, zz2), 0.0)
+			var fx: Node3D = P.spawn("luz_lineal", b, Vector3(CXc, LUM_Y, zz2), 0.0)
+			# (30-11) se solto una cadena con el retumbo: cuelga de la otra, ladeada
+			fx.transform = Transform3D(Basis(Vector3.BACK, -0.42), Vector3(CXc + 0.45, LUM_Y + 0.09, zz2)) * Transform3D(Basis.IDENTITY, Vector3(-0.45, -0.09, 0))
+			dmg_lum = fx
 			var fm: StandardMaterial3D = P.flat(Color(0.95, 0.96, 1.0), 0.3, 3.0)
 			P.apply_mats(fx, {"M_light_cool": fm})
 			var sl := OmniLight3D.new()
@@ -757,18 +804,27 @@ func _services() -> void:
 			sl.light_energy = 1.2
 			sl.omni_range = 6.0
 			sl.shadow_enabled = true
-			sl.position = Vector3(CXc, CROWN - 0.3, zz2)
+			sl.position = Vector3(CXc, LUM_Y - 0.15, zz2)
 			b.add_child(sl)
 			flicker.append([sl, 1.2, fm])
 		elif i % 3 == 2:
 			# (23-11) tubo quemado: la luminaria queda apagada y el tramo en penumbra (pozos de luz y oscuridad
 			# entre medio, como en las referencias de estilo del usuario)
-			var dead: Node3D = P.spawn("luz_lineal", b, Vector3(CXc, CROWN - 0.12, zz2), 0.0)
+			var dead: Node3D = P.spawn("luz_lineal", b, Vector3(CXc, LUM_Y, zz2), 0.0)
 			P.apply_mats(dead, {"M_light_cool": P.flat(Color(0.2, 0.2, 0.19), 0.4)})
 		else:
-			b._fixture("luz_lineal", Vector3(CXc, CROWN - 0.12, zz2), Color(0.95, 0.96, 0.84), 1.5, 7.0, i == 0 or i == 4)
+			b._fixture("luz_lineal", Vector3(CXc, LUM_Y, zz2), Color(0.95, 0.96, 0.84), 1.5, 7.0, i == 0 or i == 4)
 		zz2 += 5.0
 		i += 1
+
+
+func _ceil_at(x: float, z: float) -> float:
+	## (30-11) cielo real del pasillo y del nicho de la subestacion (para colgadores de obra.gd)
+	if z > NICHE.z and z < NICHE.w and x > XB - 0.01 and x < NICHE.y:
+		return WALL_H + 0.3
+	if z > ZN and z < ZS and x >= XA and x <= XB:
+		return _crown_y(x) - 0.02
+	return -1.0
 
 
 func _crown_y(x: float) -> float:
@@ -889,14 +945,24 @@ func _tray_run(za: float, zb: float) -> void:
 	var z := za + 0.5
 	while z <= zb - 0.5 + 0.01:
 		b._batch("escalerilla", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, y, z)))
-		if not _near_set(z, 0.25):
+		var in_niche := z > NICHE.z - 0.1 and z < NICHE.w + 0.1
+		if in_niche:
+			# (30-11) frente al nicho no hay muro: trapecio colgado de la boveda
+			b.tray_hanger(Vector3(x, y, z), 0.0)
+		elif not _near_set(z, 0.25):
 			b._batch("mensula", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(XB - 0.04, y - 0.05, z)))
 		z += 1.0
-	# tres cables de potencia sobre la bandeja (negro, rojo, amarillo)
+	# (30-11) tres alimentadores de potencia redondos sobre la escalerilla (antes cajas de seccion cuadrada):
+	# negro = nivel -640, rojo = TD-2 control de acceso, gris = TD-1 estacion; ondulan entre peldanos
 	for k in 3:
-		var c: MeshInstance3D = b._flat_box(Vector3(0.035, 0.035, zb - za - 0.05), Vector3(x - 0.08 + k * 0.08, y + 0.04, (za + zb) * 0.5),
-				P.textured("rubber", [Color(0.05, 0.05, 0.05), Color(0.45, 0.08, 0.06), Color(0.7, 0.55, 0.1)][k], 0.55, 0.0, 3.0))
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cm: StandardMaterial3D = P.textured("rubber", [Color(0.05, 0.05, 0.05), Color(0.38, 0.07, 0.05), Color(0.2, 0.21, 0.22)][k], 0.55, 0.0, 3.0)
+		var pts := []
+		var zz := za
+		while zz <= zb:
+			var wob := sin(zz * 2.3 + k * 1.7) * 0.012
+			pts.append(Vector3(x - 0.08 + k * 0.08 + wob, y + 0.012 + 0.0175 + absf(sin(zz * 1.1 + k)) * 0.006, zz))
+			zz += 0.5
+		b.obra.tube(b.obra._smooth(pts, 3), 0.0175, cm, 10, true, false)
 
 
 # ------------------------------------------------------------------ control de acceso

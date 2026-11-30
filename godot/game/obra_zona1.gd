@@ -37,6 +37,7 @@ func build(obra, base) -> void:
 	_luminarias()
 	_recepcion()
 	_vestibulo()
+	_pasillo()
 
 
 func _wallx(x: float, inward: float) -> float:
@@ -342,3 +343,132 @@ func _vestibulo() -> void:
 	# luz de estado -> caja ; camara -> escalerilla
 	o.cord(Vector3(ex - 0.85, 2.24, wz - 0.04), Vector3(dx + 0.03, 2.03, wz - 0.06), 0.04, 0.0028, null, Vector3.DOWN, Vector3.LEFT)
 	o.cord(Vector3(ex + 2.25, 2.47, wz - 0.2), Vector3(tx + 0.02, 2.47, wz - 0.25), 0.05, 0.003, null, Vector3.UP, Vector3.DOWN)
+
+
+# ------------------------------------------------------------------ pasillo de acceso
+## Alumbrado por la clave en mensajero de acero (cable de alumbrado amarrado); subestacion S-2: ramal de
+## escalerilla en el nicho, cables de media tension a los aisladores y tres alimentadores en EMT 40 desde el
+## tablero de la S/E; sensor de gases, CE-2 de servicio, telefono y bocina en coraza por la boveda; equipos
+## autonomos de emergencia bajo la escalerilla.
+func _pasillo() -> void:
+	var cor = b.corridor
+	var cx: float = cor.CXc
+	var zn: float = cor.ZN
+	var zs: float = cor.ZS
+	var xa: float = cor.XA
+	var xb: float = cor.XB
+	var niche: Vector4 = cor.NICHE
+	var dz: float = cor.DAMAGE_Z
+	var galv: Material = P.mats["M_galv"]
+	# --- mensajero: pernos de ojo en la clave cada 3 m, varilla de 0,3 m, cable de acero con comba de 2 cm
+	var my := 3.15
+	var anchors := []
+	var z := zn + 1.0
+	while z < zs - 1.0:
+		if absf(z - dz) > 1.2:                        # en el tramo danado se arranco un anclaje: comba larga
+			anchors.append(z)
+		z += 3.0
+	for az in anchors:
+		var top: float = cor._crown_y(cx) - 0.02
+		o.tube([Vector3(cx, top, az), Vector3(cx, my + 0.01, az)], 0.006, galv, 6, false)
+		o.tube([Vector3(cx - 0.02, top - 0.005, az), Vector3(cx + 0.02, top - 0.005, az)], 0.012, galv, 6, true)
+	var mpts := []
+	var lpts := []
+	for i in anchors.size() - 1:
+		var a0: float = anchors[i]
+		var a1: float = anchors[i + 1]
+		var sag := 0.02 + 0.06 * float(a1 - a0 > 4.0)
+		for k in 8:
+			var f := float(k) / 8.0
+			var zz := lerpf(a0, a1, f)
+			var yy := my - sag * 4.0 * f * (1.0 - f)
+			mpts.append(Vector3(cx, yy, zz))
+			lpts.append(Vector3(cx + 0.014, yy - 0.012, zz))
+	mpts.append(Vector3(cx, my, anchors[-1]))
+	lpts.append(Vector3(cx + 0.014, my - 0.012, anchors[-1]))
+	o.tube(mpts, 0.004, galv, 6, true)
+	o.tube(lpts, 0.0065, o.M["cordon"], 8, true)
+	# amarras plasticas del cable al mensajero
+	for k in range(0, lpts.size(), 2):
+		var q: Vector3 = lpts[k]
+		o.tube([q + Vector3(-0.012, 0.018, 0), q + Vector3(0.006, -0.01, 0)], 0.0022, P.mats["M_rubber"], 4, true)
+	o.built.append({"tipo": "mensajero", "circ": "R1", "pts": o._plain([Vector3(cx, my, anchors[0]), Vector3(cx, my, anchors[-1])])})
+	# --- luminarias: dos cadenas en V al mensajero y cordon a la prensaestopa
+	var ly: float = cor.LUM_Y
+	for lz in cor.lum_z:
+		var mz: float = lz
+		var m_y := _messenger_y(mpts, mz)
+		if absf(lz - dz) < 2.6:
+			# la del tramo danado: una sola cadena (la otra quedo colgando)
+			o.chain(Vector3(cx + 0.45, ly + 0.09, lz), Vector3(cx + 0.02, m_y - 0.004, lz))
+			o.chain(Vector3(cx - 0.45, ly + 0.09 - 0.38, lz), Vector3(cx - 0.45, ly - 0.15, lz))
+			o.cord(Vector3(cx + 0.015, m_y - 0.02, lz + 0.3), Vector3(cx + 0.38, ly - 0.08, lz), 0.25, 0.0045)
+			continue
+		for sx in [-0.45, 0.45]:
+			o.chain(Vector3(cx + sx, ly + 0.09, lz), Vector3(cx + sx * 0.35, m_y - 0.004, lz))
+		o.cord(Vector3(cx + 0.015, m_y - 0.02, lz + 0.25), Vector3(cx + 0.575, ly + 0.1, lz), 0.08, 0.0045, null, Vector3.DOWN, Vector3.UP)
+	# --- subestacion S-2: ramal de escalerilla en el nicho (y 2,72, eje z -24,75) colgado del cielo del nicho
+	var sz := -24.75
+	var sy := 2.72
+	for xx in [12.15, 13.15]:
+		b._batch("escalerilla", Transform3D(Basis.IDENTITY, Vector3(xx, sy, sz)))
+		b.tray_hanger(Vector3(xx, sy, sz), PI * 0.5)
+	# cables de media tension: de los aisladores (techo del transformador) al ramal
+	var mt: StandardMaterial3D = P.textured("rubber", Color(0.32, 0.06, 0.05), 0.5, 0.0, 3.0)
+	for k in 3:
+		var iz := -25.7 + (k - 1) * 0.35
+		var p0 := Vector3(13.1, 1.82, iz)
+		o.cord(p0, Vector3(13.25 - k * 0.07, sy + 0.04, sz - 0.06 + k * 0.06), 0.06, 0.016, mt, Vector3.UP, Vector3.DOWN, 0.0,
+				[Vector3(13.1, 2.25, iz + 0.05), Vector3(13.2 - k * 0.04, 2.6, lerpf(iz, sz, 0.7))])
+		o.tube([Vector3(13.1, 1.8, iz), Vector3(13.1, 1.86, iz)], 0.022, P.mats["M_steel_dark"], 10, true)    # terminal
+	# y bajan del ramal a la escalerilla del pasillo
+	var tx: float = xb - 0.32
+	for k in 3:
+		var kz := sz - 0.08 + k * 0.08
+		o.cord(Vector3(11.7, sy + 0.035, kz), Vector3(tx + 0.02 * k, 2.6, kz - 0.4), 0.04, 0.016 if k < 2 else 0.0175, mt if k < 2 else o.M["cordon"], Vector3.LEFT, Vector3.BACK * -1.0)
+	# alimentadores TD-1, TD-2 y -640 desde el tablero de la S/E (EMT 40) al ramal
+	var tpx: float = niche.y - 0.08
+	var tzs := [niche.w - 1.13, niche.w - 0.95, niche.w - 0.77]
+	var names := ["ALIM TD-1", "ALIM TD-2", "ALIM -640"]
+	for i in 3:
+		var tz: float = tzs[i]
+		var yh := 2.48 + 0.06 * i
+		var xe := 12.4 + 0.12 * i
+		o.emt([Vector3(tpx, 2.1, tz), Vector3(tpx, yh, tz), Vector3(xe, yh, tz), Vector3(xe, yh, sz + 0.08 - 0.08 * i), Vector3(xe, sy + 0.02, sz + 0.08 - 0.08 * i)],
+				40, Vector3.ZERO, [true, false], names[i])
+	# CE-2 de servicio en el muro sur del nicho
+	var cwz: float = niche.z + 0.04
+	o.on_wall("centro_enchufes", Vector3(12.9, 1.35, cwz), Vector3.BACK)
+	level_label("CE-2  S/E", Vector3(12.9, 1.6, cwz + 0.135), PI)
+	o.emt([Vector3(12.9, 1.568, cwz + EMT20), Vector3(12.9, 2.5, cwz + EMT20), Vector3(12.9, 2.5, sz - 0.1), Vector3(12.9, sy + 0.02, sz - 0.1)], 25, Vector3.BACK, [true, false], "S/E")
+	# --- sensor de gases del primer tramo (muro oriente z -31,2) desde la escalerilla
+	var ex := xb - 0.045
+	o.emt([Vector3(tx + 0.1, 2.62, -31.2), Vector3(ex, 2.62, -31.2), Vector3(ex, 1.775, -31.2)], 16, Vector3.LEFT, [false, true], "R3")
+	# --- equipos autonomos de emergencia bajo la escalerilla (muro oriente), con su bajada corta
+	for ez in [-34.2, -20.5, -6.5]:
+		var em: Node3D = o.on_wall("luz_emergencia", Vector3(xb - 0.03, 2.2, ez), Vector3.LEFT)
+		var _u = em
+		o.emt([Vector3(tx + 0.1, 2.6, ez + 0.1), Vector3(ex, 2.6, ez + 0.1), Vector3(ex, 2.29, ez + 0.1)], 16, Vector3.LEFT, [false, true], "R1")
+	# --- telefono y bocina (muro poniente): coraza amarrada a la boveda hasta el mensajero
+	var wx := xa + 0.04
+	o.emt([Vector3(wx, 1.67, -26.6), Vector3(wx, 2.42, -26.6)], 20, Vector3.RIGHT, [true, true], "COM")
+	o.on_wall("caja_paso", Vector3(xa + 0.03, 2.47, -26.6), Vector3.RIGHT)
+	for item in [[Vector3(xa + 0.08, 2.53, -26.6), -26.6], [Vector3(xa + 0.24, 2.85, -23.9), -23.9]]:
+		var st: Vector3 = item[0]
+		var zz2: float = item[1]
+		var vp := [st]
+		for k in range(1, 7):
+			var xx2 := lerpf(st.x + 0.05, cx - 0.05, float(k) / 6.0)
+			vp.append(Vector3(xx2, cor._crown_y(xx2) - 0.035, zz2))
+		vp.append(Vector3(cx, my - 0.01, zz2))
+		o.coraza(vp, 16, "COM")
+
+
+func _messenger_y(pts: Array, z: float) -> float:
+	var best := 3.15
+	var bd := 1e9
+	for q: Vector3 in pts:
+		if absf(q.z - z) < bd:
+			bd = absf(q.z - z)
+			best = q.y
+	return best

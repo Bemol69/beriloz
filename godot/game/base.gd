@@ -226,7 +226,8 @@ func _wall(a: Vector2, b: Vector2, inward: Vector3, kind: String, h := CH, mesh_
 	if mesh_from >= 0.0:
 		# la malla va apernada sobre la roca: copia el mismo relieve del muro, 3 cm por delante
 		var rk := kind == "rock"
-		var mi := _quad_mesh(A, u, Vector3(0, h - 0.05, 0), nu * (2 if rk else 1), nv * (2 if rk else 1), M["malla"], 0.16 if rk else 0.03, inward, 0.035, mesh_from)
+		# (30-11) sobre shotcrete con relieve real la malla queda 1,5 cm por delante (apretada por las planchuelas)
+		var mi := _quad_mesh(A, u, Vector3(0, h - 0.05, 0), nu * (2 if rk else 1), nv * (2 if rk else 1), M["malla"], 0.16 if rk else 0.03, inward, 0.035 if (rk or obra == null) else 0.015, mesh_from)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# pernos de anclaje con planchuela cada ~1.2 m
 		var k := 0.6
@@ -239,6 +240,8 @@ func _wall(a: Vector2, b: Vector2, inward: Vector3, kind: String, h := CH, mesh_
 					# (25-11) perno de anclaje real (planchuela abovedada, golilla, tuerca y punta de barra): la
 					# espalda de la planchuela apoya sobre la malla, girada un poco como queda al apretar a mano
 					var pp := p0 + inward * (nn * amp + amp * 0.3 + 0.036)
+					if obra != null and not rk:
+						pp = p0 + inward * (float(obra.shot_offset(p0, inward)) + 0.019)       # asentada sobre el relieve
 					var bxx := Vector3.UP.cross(inward).normalized()
 					var bas := Basis(bxx, Vector3.UP, inward).rotated(inward, rng.randf_range(-0.2, 0.2))
 					_batch("gn_perno", Transform3D(bas, pp), {}, "muro")

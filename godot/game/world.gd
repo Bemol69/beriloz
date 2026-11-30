@@ -6794,7 +6794,18 @@ const OBRA_VIEWS := [
 	[Vector3(9.4, 1.6, -40.5), Vector3(10.5, 3.3, -41.0), "recep_boveda"],
 	[Vector3(10.4, 1.6, -45.8), Vector3(10.0, 1.9, -43.2), "vest_puerta"],
 	[Vector3(10.4, 1.6, -48.5), Vector3(10.4, 2.8, -44.0), "vest_boveda"],
-	[Vector3(10.4, 1.4, -45.2), Vector3(10.42, 3.3, -44.9), "vest_cielo"]]
+	[Vector3(10.4, 1.4, -45.2), Vector3(10.42, 3.3, -44.9), "vest_cielo"],
+	[Vector3(10.3, 1.6, -34.5), Vector3(10.3, 1.8, -20.0), "pas_tramo"],
+	[Vector3(10.0, 1.6, -28.6), Vector3(12.9, 1.4, -25.2), "pas_subest"],
+	[Vector3(10.3, 1.5, -12.0), Vector3(10.3, 3.4, -8.0), "pas_boveda"],
+	[Vector3(11.0, 1.6, -27.5), Vector3(8.8, 1.5, -24.0), "pas_emergencia"],
+	[Vector3(10.3, 1.6, -9.0), Vector3(10.3, 1.7, 3.0), "pas_boca"],
+	[Vector3(11.3, 1.7, -6.0), Vector3(11.6, 2.4, -1.5), "pas_bandeja"],
+	[Vector3(9.4, 1.7, -31.5), Vector3(10.4, 3.1, -29.0), "pas_mensajero"],
+	[Vector3(11.2, 1.7, -24.9), Vector3(13.4, 1.9, -25.2), "pas_nicho"],
+	[Vector3(11.3, 2.0, -26.5), Vector3(12.8, 2.75, -24.7), "pas_nicho_cielo"],
+	[Vector3(9.6, 1.6, -21.5), Vector3(10.4, 2.8, -19.0), "pas_danada"],
+	[Vector3(10.6, 1.6, -27.6), Vector3(8.8, 2.6, -26.0), "pas_telefono"]]
 
 
 var ocam: Camera3D
