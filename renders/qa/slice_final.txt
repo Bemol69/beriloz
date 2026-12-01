@@ -1,0 +1,2 @@
+SLICE sin_energia recorrido: 77.08 ms prom (13 fps) p95 99.46 
+SLICE con_energia recorrido: 40.84 ms prom (24 fps) p95 101.75 

@@ -1,0 +1,12 @@
+pasillo exit=0
+orden exit=0
+objetivos exit=0
+gps exit=0
+huellas exit=0
+colisiones exit=0
+flotando_sinfotos exit=0
+bugs_vistas exit=0
+mina640_rapido exit=0
+monkey exit=0
+cambios exit=0
+FIN

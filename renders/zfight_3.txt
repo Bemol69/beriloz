@@ -1,0 +1,583 @@
+PRUEBA zfight: instancias=7546 triangulos=1835990 (11.4 s)
+ZFIGHT grupo grande omitido: 0,-20,0|-11 955
+ZFIGHT grupo grande omitido: 0,20,0|0 1404
+ZFIGHT grupo grande omitido: 0,20,0|7 1117
+ZFIGHT  1971.4 cm2  en (11.38, 2.5, -35.85)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2775[ArrayMesh (0.22, 0.31, 0.12) paint.png]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3153[ArrayMesh (12.0, 0.72, 63.76) ]#40
+ZFIGHT  1283.3 cm2  en (9.7, 0.0, -36.18)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2679[ArrayMesh (1.9, 2.2, 0.03) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2751[ArrayMesh (2.95, 2.56, 0.23) inox.png]
+ZFIGHT   865.1 cm2  en (82.13, 4.64, 69.01)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@128[BoxMesh (0.01, 1.68, 0.01) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@134[BoxMesh (0.01, 1.92, 0.01) metal.png]
+ZFIGHT   863.7 cm2  en (82.13, 4.64, 70.51)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@129[BoxMesh (0.01, 1.67, 0.01) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@135[BoxMesh (0.01, 1.91, 0.01) metal.png]
+ZFIGHT   862.1 cm2  en (82.13, 4.64, 67.51)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@127[BoxMesh (0.01, 1.67, 0.01) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@133[BoxMesh (0.01, 1.91, 0.01) metal.png]
+ZFIGHT   861.3 cm2  en (82.13, 4.63, 72.01)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@130[BoxMesh (0.01, 1.67, 0.01) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@136[BoxMesh (0.01, 1.91, 0.01) metal.png]
+ZFIGHT   828.7 cm2  en (82.11, 4.61, 66.01)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@126[BoxMesh (0.01, 1.64, 0.01) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@132[BoxMesh (0.01, 1.88, 0.01) metal.png]
+ZFIGHT   793.3 cm2  en (8.15, 0.01, 11.99)  :  Game/@Node3D@6/@Node3D@1653/P_reja[ArrayMesh (1.72, 2.46, 0.12) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@1753[BoxMesh (0.12, 2.62, 1.3) ShaderMaterial]
+ZFIGHT   793.3 cm2  en (9.75, 0.01, 11.99)  :  Game/@Node3D@6/@Node3D@1653/P_reja[ArrayMesh (1.72, 2.46, 0.12) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@1755[BoxMesh (0.12, 2.62, 1.3) ShaderMaterial]
+ZFIGHT   595.6 cm2  en (8.88, 1.05, -10.8)  :  Game/@Node3D@6/@Node3D@1653/P_pizarra[ArrayMesh (1.46, 0.97, 0.09) enamel.png]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3152[ArrayMesh (13.95, 2.33, 68.57) ]#63
+ZFIGHT   510.7 cm2  en (13.2, 3.4, 15.15)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2048[ArrayMesh (2.6, 0.06, 3.6) shotcrete.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2075[BoxMesh (2.6, 0.6, 0.3) shotcrete.png]
+ZFIGHT   508.4 cm2  en (87.79, 1.58, 106.52)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1204[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1205[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   500.0 cm2  en (89.67, 0.16, 106.34)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1211[BoxMesh (1.05, 0.03, 0.5) wood.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1213[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   489.1 cm2  en (87.8, 0.98, 106.59)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1200[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1201[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   480.0 cm2  en (13.2, 0.2, 15.81)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2062[BoxMesh (1.6, 0.2, 0.18) shotcrete.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2074[BoxMesh (0.18, 0.2, 5.4) shotcrete.png]
+ZFIGHT   439.4 cm2  en (89.68, 0.98, 106.49)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1216[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1217[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   403.0 cm2  en (87.47, 1.58, 106.48)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1203[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1204[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   396.9 cm2  en (91.87, 1.58, 106.54)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1234[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1235[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   383.7 cm2  en (91.87, 0.98, 106.48)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1230[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1231[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   377.6 cm2  en (90.0, 0.98, 106.49)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1217[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1218[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   377.6 cm2  en (87.47, 0.98, 106.54)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1199[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1200[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   327.9 cm2  en (92.2, 1.58, 106.53)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1235[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1236[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   305.3 cm2  en (91.88, 0.22, 106.22)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1226[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1227[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   279.3 cm2  en (92.2, 0.98, 106.54)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1231[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1232[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   261.9 cm2  en (15.71, 2.0, 7.17)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@1961[BoxMesh (0.05, 1.1, 0.05) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@1965[BoxMesh (0.05, 0.05, 1.65) metal.png]
+ZFIGHT   261.9 cm2  en (15.71, 2.0, 8.83)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@1963[BoxMesh (0.05, 1.1, 0.05) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@1965[BoxMesh (0.05, 0.05, 1.65) metal.png]
+ZFIGHT   250.0 cm2  en (88.53, 0.13, 106.34)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1195[BoxMesh (1.05, 0.03, 0.5) wood.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1196[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   250.0 cm2  en (90.73, 0.13, 106.34)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1211[BoxMesh (1.05, 0.03, 0.5) wood.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1214[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   203.6 cm2  en (12.0, 0.03, 20.65)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2305[BoxMesh (0.3, 0.03, 0.3) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2307[BoxMesh (0.3, 0.03, 0.3) metal.png]
+ZFIGHT   203.3 cm2  en (82.24, 3.94, 41.98)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@285[BoxMesh (0.04, 0.62, 0.06) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MultiMeshInstance3D@1637[ArrayMesh (0.68, 1.55, 27.26) ]#9
+ZFIGHT   189.4 cm2  en (10.27, 1.84, -37.33)  :  @Node3D@6/@Node3D@1653/@Node3D@3021/P_robot_guardia[ArrayMesh (1.21, 1.3, 0.61) ShaderMaterial]  <->  robot_guardia/P_robot_guardia__cabeza[ArrayMesh (0.29, 0.44, 0.3) ShaderMaterial]
+ZFIGHT   182.7 cm2  en (8.84, 0.77, -0.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2459[ArrayMesh (0.05, 2.04, 37.86) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3152[ArrayMesh (13.95, 2.33, 68.57) ]#44
+ZFIGHT   160.0 cm2  en (16.6, -1.52, 21.0)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2091[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2093[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -1.52, 18.2)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2090[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2093[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -1.52, 18.1)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2090[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2092[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -1.52, 20.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2091[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2092[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 6.48, 28.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@439[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@440[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 6.48, 25.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@438[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@440[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, -2.52, 28.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@433[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@434[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, -2.52, 25.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@432[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@434[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 9.48, 25.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@444[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@446[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 9.48, 28.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@445[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@446[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 12.48, 25.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@450[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@452[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 15.48, 28.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@457[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@459[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 15.48, 25.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@456[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@459[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 12.48, 28.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@451[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@453[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 12.48, 25.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@450[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@453[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 9.48, 28.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@445[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@447[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 9.48, 25.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@444[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@447[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 6.48, 28.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@439[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@441[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, 6.48, 25.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@438[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@441[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, -2.52, 28.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@433[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@435[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (82.6, -2.52, 25.3)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@432[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@435[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -19.52, 20.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2127[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2128[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -10.52, 18.1)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2108[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2110[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -7.52, 20.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2103[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2104[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -7.52, 18.1)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2102[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2104[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -4.52, 20.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2097[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2098[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -4.52, 18.1)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2096[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2098[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -19.52, 21.0)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2127[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2129[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -19.52, 18.2)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2126[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2129[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -16.52, 21.0)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2121[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2123[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -16.52, 18.2)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2120[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2123[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -13.52, 21.0)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2115[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2117[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -13.52, 18.2)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2114[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2117[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -10.52, 21.0)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2109[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2111[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -10.52, 18.2)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2108[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2111[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -7.52, 21.0)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2103[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2105[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -7.52, 18.2)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2102[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2105[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -10.52, 20.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2109[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2110[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -4.52, 21.0)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2097[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2099[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (16.6, -4.52, 18.2)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2096[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2099[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -13.52, 18.1)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2114[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2116[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -13.52, 20.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2115[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2116[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -16.52, 18.1)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2120[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2122[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -16.52, 20.9)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2121[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2122[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (13.4, -19.52, 18.1)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2126[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2128[BoxMesh (0.1, 0.16, 2.9) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 15.48, 28.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@457[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@458[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 15.48, 25.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@456[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@458[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   160.0 cm2  en (79.4, 12.48, 28.2)  :  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@451[BoxMesh (3.2, 0.16, 0.1) metal.png]  <->  @Node3D@6/@Node3D@124/Pique1/@MeshInstance3D@452[BoxMesh (0.1, 0.16, 3.1) metal.png]
+ZFIGHT   150.0 cm2  en (11.85, 0.02, -32.85)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2481[BoxMesh (0.3, 0.02, 0.3) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3159[ArrayMesh (0.37, 0.06, 38.0) ]#2
+ZFIGHT   150.0 cm2  en (11.85, 0.02, -2.85)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2534[BoxMesh (0.3, 0.02, 0.3) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3159[ArrayMesh (0.37, 0.06, 38.0) ]#32
+ZFIGHT   150.0 cm2  en (11.85, 0.02, -8.849999)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2523[BoxMesh (0.3, 0.02, 0.3) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3159[ArrayMesh (0.37, 0.06, 38.0) ]#26
+ZFIGHT   150.0 cm2  en (11.85, 0.02, -14.85)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2512[BoxMesh (0.3, 0.02, 0.3) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3159[ArrayMesh (0.37, 0.06, 38.0) ]#20
+ZFIGHT   150.0 cm2  en (11.85, 0.02, -20.85)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2501[BoxMesh (0.3, 0.02, 0.3) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3159[ArrayMesh (0.37, 0.06, 38.0) ]#14
+ZFIGHT   150.0 cm2  en (95.41, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@945[BoxMesh (0.02, 0.8, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@951[BoxMesh (0.03, 0.8, 0.0) paint.png]
+ZFIGHT   150.0 cm2  en (96.0, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@946[BoxMesh (0.02, 0.8, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@952[BoxMesh (0.03, 0.8, 0.0) paint.png]
+ZFIGHT   123.3 cm2  en (88.47, 2.03, 29.52)  :  Game/@Node3D@6/@Node3D@124/P_sensor_gas[ArrayMesh (0.2, 0.36, 0.1) enamel.png]  <->  sensor_gas/@MeshInstance3D@1524[QuadMesh (0.14, 0.07, 0.0) StandardMaterial3D]
+ZFIGHT   123.3 cm2  en (82.57, 1.73, 96.07)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1536[ArrayMesh (0.2, 0.36, 0.1) enamel.png]  <->  sensor_gas/@MeshInstance3D@1538[QuadMesh (0.14, 0.07, 0.0) StandardMaterial3D]
+ZFIGHT   123.3 cm2  en (76.83, 1.67, 72.43)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1529[ArrayMesh (0.2, 0.36, 0.1) enamel.png]  <->  sensor_gas/@MeshInstance3D@1531[QuadMesh (0.14, 0.07, 0.0) StandardMaterial3D]
+ZFIGHT   122.9 cm2  en (95.4, 1.87, 64.92)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@944[BoxMesh (0.6, 0.8, 0.02) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@945[BoxMesh (0.02, 0.8, 0.25) paint.png]
+ZFIGHT   122.9 cm2  en (96.0, 1.87, 64.93999)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@944[BoxMesh (0.6, 0.8, 0.02) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@946[BoxMesh (0.02, 0.8, 0.25) paint.png]
+ZFIGHT   117.9 cm2  en (96.0, 1.08, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@947[BoxMesh (0.6, 0.02, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@949[BoxMesh (0.6, 0.03, 0.0) paint.png]
+ZFIGHT   117.9 cm2  en (96.0, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@948[BoxMesh (0.6, 0.02, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@950[BoxMesh (0.6, 0.03, 0.0) paint.png]
+ZFIGHT   115.2 cm2  en (74.37, 1.74, 109.48)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1543[ArrayMesh (0.2, 0.36, 0.1) enamel.png]  <->  sensor_gas/@MeshInstance3D@1545[QuadMesh (0.14, 0.07, 0.0) StandardMaterial3D]
+ZFIGHT   113.7 cm2  en (9.4, 0.0, -35.85)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2693[ArrayMesh (0.9, 3.45, 0.01) shotcrete.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2698[BoxMesh (0.03, 2.3, 0.3) shotcrete.png]
+ZFIGHT   112.0 cm2  en (37.06, -0.04, 112.14)  :  root/Game/@Node3D@6/@MultiMeshInstance3D@3188[BoxMesh (10.81, 0.9, 3.82) metal.png]#14  <->  root/Game/@Node3D@6/@MultiMeshInstance3D@3190[BoxMesh (0.06, 1.61, 2.06) paint.png]#0
+ZFIGHT   112.0 cm2  en (37.06, 0.03, 110.14)  :  root/Game/@Node3D@6/@MultiMeshInstance3D@3188[BoxMesh (10.81, 0.9, 3.82) metal.png]#15  <->  root/Game/@Node3D@6/@MultiMeshInstance3D@3190[BoxMesh (0.06, 1.61, 2.06) paint.png]#1
+ZFIGHT   111.6 cm2  en (95.42, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@951[BoxMesh (0.03, 0.8, 0.0) paint.png]  <->  @Node3D@124/gabinete_aux/@Node3D@1017/@MeshInstance3D@1021[BoxMesh (0.01, 0.75, 0.01) rubber.png]
+ZFIGHT   111.6 cm2  en (96.0, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@952[BoxMesh (0.03, 0.8, 0.0) paint.png]  <->  @Node3D@124/gabinete_aux/@Node3D@1017/@MeshInstance3D@1022[BoxMesh (0.01, 0.75, 0.01) rubber.png]
+ZFIGHT   109.3 cm2  en (10.98, 0.0, -43.15)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2565[ArrayMesh (1.7, 2.7, 0.03) shotcrete.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2673[BoxMesh (0.03, 2.3, 0.3) shotcrete.png]
+ZFIGHT   107.1 cm2  en (96.0, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@948[BoxMesh (0.6, 0.02, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@952[BoxMesh (0.03, 0.8, 0.0) paint.png]
+ZFIGHT   107.1 cm2  en (96.0, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@948[BoxMesh (0.6, 0.02, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@951[BoxMesh (0.03, 0.8, 0.0) paint.png]
+ZFIGHT   107.1 cm2  en (95.4, 1.07, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@947[BoxMesh (0.6, 0.02, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@951[BoxMesh (0.03, 0.8, 0.0) paint.png]
+ZFIGHT   107.1 cm2  en (95.4, 1.07, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@947[BoxMesh (0.6, 0.02, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@952[BoxMesh (0.03, 0.8, 0.0) paint.png]
+ZFIGHT   101.6 cm2  en (89.68, 0.22, 106.22)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1212[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1213[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT   101.2 cm2  en (9.22, 0.0, -42.85)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2651[ArrayMesh (1.7, 3.0, 0.03) shotcrete.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2672[BoxMesh (0.03, 2.3, 0.3) shotcrete.png]
+ZFIGHT    96.9 cm2  en (11.17, 0.0, -36.15)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2684[ArrayMesh (1.9, 3.0, 0.03) shotcrete.png]  <->  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2699[BoxMesh (0.03, 2.3, 0.3) shotcrete.png]
+ZFIGHT    95.6 cm2  en (11.76, 0.77, 0.24)  :  Game/@Node3D@6/@Node3D@1653/@MeshInstance3D@2462[ArrayMesh (0.04, 2.04, 24.86) ShaderMaterial]  <->  Game/@Node3D@6/@Node3D@1653/@MultiMeshInstance3D@3152[ArrayMesh (13.95, 2.33, 68.57) ]#142
+ZFIGHT    95.2 cm2  en (95.4, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@945[BoxMesh (0.02, 0.8, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@949[BoxMesh (0.6, 0.03, 0.0) paint.png]
+ZFIGHT    95.2 cm2  en (95.4, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@945[BoxMesh (0.02, 0.8, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@950[BoxMesh (0.6, 0.03, 0.0) paint.png]
+ZFIGHT    95.2 cm2  en (96.0, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@946[BoxMesh (0.02, 0.8, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@950[BoxMesh (0.6, 0.03, 0.0) paint.png]
+ZFIGHT    95.2 cm2  en (96.0, 1.87, 65.17)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@946[BoxMesh (0.02, 0.8, 0.25) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@949[BoxMesh (0.6, 0.03, 0.0) paint.png]
+ZFIGHT    92.1 cm2  en (95.4, 1.07, 64.93999)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@944[BoxMesh (0.6, 0.8, 0.02) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@947[BoxMesh (0.6, 0.02, 0.25) paint.png]
+ZFIGHT    92.1 cm2  en (96.0, 1.87, 64.93999)  :  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@944[BoxMesh (0.6, 0.8, 0.02) paint.png]  <->  @Node3D@6/@Node3D@124/gabinete_aux/@MeshInstance3D@948[BoxMesh (0.6, 0.02, 0.25) paint.png]
+ZFIGHT    82.3 cm2  en (91.45, 1.71, 46.56)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@750[BoxMesh (0.01, 0.12, 0.08) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@751[BoxMesh (0.16, 0.02, 0.02) metal.png]
+ZFIGHT    72.9 cm2  en (87.47, 0.21, 106.12)  :  Game/@Node3D@6/@Node3D@124/P_caja_explosivos[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@1196[ArrayMesh (0.43, 0.22, 0.28) cardboard.png]
+ZFIGHT    68.6 cm2  en (104.07, 1.82, 35.04)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@719[BoxMesh (0.04, 1.8, 0.04) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@722[BoxMesh (0.94, 0.03, 0.48) metal.png]
+ZFIGHT    68.6 cm2  en (103.13, 1.82, 35.08)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@717[BoxMesh (0.04, 1.8, 0.04) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@722[BoxMesh (0.94, 0.03, 0.48) metal.png]
+ZFIGHT    68.6 cm2  en (104.07, 1.82, 35.44)  :  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@720[BoxMesh (0.04, 1.8, 0.04) metal.png]  <->  Game/@Node3D@6/@Node3D@124/@MeshInstance3D@722[BoxMesh (0.94, 0.03, 0.48) metal.png]
+PRUEBA zfight: pares=733 (49.1 s)
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+   at: ~ShaderRD (servers/rendering/renderer_rd/shader_rd.cpp:1236)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: ~Dependency (servers/rendering/storage/utilities.cpp:56)
+   at: _free_rids (servers/rendering/rendering_device.cpp:8686)
+   at: _free_rids (servers/rendering/rendering_device.cpp:8686)
+   at: _free_rids (servers/rendering/rendering_device.cpp:8686)
+   at: _free_rids (servers/rendering/rendering_device.cpp:8686)
+   at: _free_rids (servers/rendering/rendering_device.cpp:8686)
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
+   at: cleanup (core/object/object.cpp:2536)
+   at: clear (core/io/resource.cpp:822)
