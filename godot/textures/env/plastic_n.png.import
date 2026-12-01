@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bewkkcswaphei"
 path.bptc="res://.godot/imported/plastic_n.png-5df8cc9600507f62d7b35766da4fa405.bptc.ctex"
+path.astc="res://.godot/imported/plastic_n.png-5df8cc9600507f62d7b35766da4fa405.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/plastic_n.png"
-dest_files=["res://.godot/imported/plastic_n.png-5df8cc9600507f62d7b35766da4fa405.bptc.ctex"]
+dest_files=["res://.godot/imported/plastic_n.png-5df8cc9600507f62d7b35766da4fa405.bptc.ctex", "res://.godot/imported/plastic_n.png-5df8cc9600507f62d7b35766da4fa405.astc.ctex"]
 
 [params]
 

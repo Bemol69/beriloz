@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://brghoktiw3n2m"
 path.s3tc="res://.godot/imported/r04_bocina.png-7763946bfce987a32c70c3bdae51b9ee.s3tc.ctex"
+path.etc2="res://.godot/imported/r04_bocina.png-7763946bfce987a32c70c3bdae51b9ee.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/r04_bocina.png"
-dest_files=["res://.godot/imported/r04_bocina.png-7763946bfce987a32c70c3bdae51b9ee.s3tc.ctex"]
+dest_files=["res://.godot/imported/r04_bocina.png-7763946bfce987a32c70c3bdae51b9ee.s3tc.ctex", "res://.godot/imported/r04_bocina.png-7763946bfce987a32c70c3bdae51b9ee.etc2.ctex"]
 
 [params]
 

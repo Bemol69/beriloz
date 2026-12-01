@@ -32,6 +32,7 @@ var shape: CapsuleShape3D
 var shape_node: CollisionShape3D
 const STAND_H := 1.75
 const CROUCH_H := 1.1
+var vr = null                  # (01-12) modo Meta Quest (game/vr.gd): la cabeza y las manos las mueve el casco
 
 
 func _ready() -> void:
@@ -243,15 +244,25 @@ func _face_update(d: float) -> void:
 
 
 func _physics_process(d: float) -> void:
-	_face_update(d)
-	rotation.y = yaw
-	cam.rotation.x = pitch
+	if vr != null:
+		# en VR nunca se gira la vista por codigo (marea): solo el giro del stick cambia 'yaw'
+		rotation.y = yaw
+		vr.pre_move(d)
+	else:
+		_face_update(d)
+		rotation.y = yaw
+		cam.rotation.x = pitch
 	var iv := Vector2.ZERO
 	var want_run := false
 	if not world.blocked():
 		iv = s_move
 		want_run = s_run
-		if not scripted:
+		if vr != null:
+			var vi: Vector2 = vr.move_input()
+			if vi != Vector2.ZERO:
+				iv = vi
+			want_run = want_run or vr.run_input()
+		elif not scripted:
 			iv = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 					float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 			want_run = Input.is_physical_key_pressed(KEY_SHIFT)
@@ -298,7 +309,8 @@ func _physics_process(d: float) -> void:
 		spd *= 0.72
 	var dir := Vector3.ZERO
 	if moving:
-		dir = (transform.basis * Vector3(iv.x, 0.0, iv.y)).normalized()
+		var mb: Basis = vr.move_basis() if vr != null else transform.basis    # en VR se camina hacia donde mira la cabeza
+		dir = (mb * Vector3(iv.x, 0.0, iv.y)).normalized()
 	velocity.x = move_toward(velocity.x, dir.x * spd, d * 22.0)
 	velocity.z = move_toward(velocity.z, dir.z * spd, d * 22.0)
 	velocity.y = -0.6 if is_on_floor() else velocity.y - 14.0 * d
@@ -319,6 +331,13 @@ func _physics_process(d: float) -> void:
 	bob_t += hs * d
 	var bob := (0.045 if fast else 0.022) * (0.5 if world.depth_band == 3 else 1.0)
 	if world.dead:
+		return
+	if vr != null:
+		# la altura de la vista es la de la cabeza real; sin vaiven ni temblor de camara (marean con casco)
+		lamp_sway = minf(1.0, hs / 2.0) * 0.5
+		lamp_step = 1.55 if fast else 1.05
+		shake_amt = move_toward(shake_amt, 0.0, d * 1.6)
+		vr.post_move(d)
 		return
 	cam.position.y = lerpf(1.62, 0.98, crouch_k) + sin(bob_t * TAU / (1.55 if fast else 1.05)) * bob * minf(1.0, hs)
 	lamp_sway = minf(1.0, hs / 2.0) * (1.6 if fast else 1.0)
@@ -350,6 +369,8 @@ func _physics_process(d: float) -> void:
 ## Agacharse: CTRL mantenido o C para alternar. La capsula baja a 1,1 m; no se levanta si hay techo encima.
 func _update_crouch(d: float) -> void:
 	var want: bool = crouch_toggle or Input.is_physical_key_pressed(KEY_CTRL)
+	if vr != null:
+		want = vr.head_low(crouched)          # en VR se agacha uno de verdad: manda la altura del casco
 	if world.hiding != null or world.blocked() or world.depth_band >= 2:
 		want = crouched and world.depth_band < 2 and world.hiding == null
 	if want and not crouched:

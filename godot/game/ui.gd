@@ -421,10 +421,10 @@ func _draw_hud() -> void:
 	# mira: punto y, si hay algo con que interactuar, un anillo que respira
 	if playing and free:
 		# (24-11) tecla secreta 9: quita o pone el punto central (el texto de "[E] ..." sigue saliendo)
-		if crosshair:
+		if crosshair and not vr:
 			c.draw_rect(Rect2(W * 0.5 - 1, H * 0.5 - 1, 2, 2), Color(1, 1, 1, 0.6))
 		if prompt.text != "":
-			if crosshair:
+			if crosshair and not vr:
 				c.draw_arc(Vector2(W * 0.5, H * 0.5), 7.0 + sin(t * 4.0), 0, TAU, 24, Color(AMBER, 0.75), 1.2)
 			_draw_prompt(c, prompt.text)
 	# (24-11) la tecla secreta 9 tambien saca el objetivo y el analizador de gases (pantalla limpia)
@@ -495,6 +495,25 @@ func _update_drops(d: float) -> void:
 	drop_mat.set_shader_parameter("aspect", vs.x / maxf(vs.y, 1.0))
 
 
+## (01-12) En el Quest los avisos nombran el boton del mando en vez de la tecla.
+var vr := false
+
+
+func vr_key(k: String) -> String:
+	match k:
+		"E":
+			return "GRIP" if world.vr != null and world.vr.focus_src == "mano" else "GATILLO"
+		"Mantén E":
+			return "MANTÉN GATILLO"
+		"Clic":
+			return "GATILLO"
+		"Q":
+			return "CLIC STICK DER."
+		"M":
+			return "GATILLO IZQ."
+	return k
+
+
 func _draw_prompt(c: CanvasItem, s: String) -> void:
 	## sobrio: tecla + accion, sin caja; legible sobre cualquier fondo por la sombra
 	var keyl := ""
@@ -502,6 +521,8 @@ func _draw_prompt(c: CanvasItem, s: String) -> void:
 	if s.begins_with("[") and s.find("]") > 0:
 		keyl = s.substr(1, s.find("]") - 1)
 		body = s.substr(s.find("]") + 1).strip_edges()
+		if vr:
+			keyl = vr_key(keyl)
 	var tw := _tw(f_body, body, 13)
 	var total := tw + (26.0 if keyl != "" else 0.0)
 	var x := W * 0.5 - total * 0.5
@@ -1423,6 +1444,10 @@ func _draw_keypad() -> void:
 			var kr := Rect2(k0 + Vector2((i % 3) * 48, (i / 3) * 28), Vector2(40, 22))
 			_box(c, kr, Color(0.0, 0.03, 0.08, 0.38), 3)
 			c.draw_rect(Rect2(kr.position + Vector2(2, 1), Vector2(kr.size.x - 4, 2)), Color(0, 0, 0, 0.35))
+	# (01-12) tecla marcada con el stick del mando VR (o las flechas)
+	if w.kp_cursor and st == "code":
+		var sk := Rect2(k0 + Vector2((w.kp_sel % 3) * 48, (w.kp_sel / 3) * 28), Vector2(40, 22)).grow(2.0)
+		c.draw_rect(sk, Color(0.45, 0.9, 1.0, 0.55 + 0.3 * sin(t * 6.0)), false, 2.0)
 	# credencial laminada colgando de su cordon (se lee la clave en la cinta)
 	var cs := Vector2(272, 172)
 	var cc := Vector2(r.position.x - 175, r.position.y + 118)
@@ -1438,6 +1463,16 @@ func _draw_keypad() -> void:
 	# ayuda
 	var x := W * 0.5 - 170
 	var y := H - 26.0
+	if vr:
+		x += _key(c, Vector2(x, y), "STICK DER.", 0.85) + 5
+		_txt(c, f_cond, Vector2(x, y + 12), "ELEGIR", 11, Color(1, 1, 1, 0.7))
+		x += 50
+		x += _key(c, Vector2(x, y), "GATILLO / A", 0.85) + 5
+		_txt(c, f_cond, Vector2(x, y + 12), "MARCAR", 11, Color(1, 1, 1, 0.7))
+		x += 54
+		x += _key(c, Vector2(x, y), "B", 0.85) + 5
+		_txt(c, f_cond, Vector2(x, y + 12), "SALIR", 11, Color(1, 1, 1, 0.7))
+		return
 	x += _key(c, Vector2(x, y), "0-9", 0.85) + 5
 	_txt(c, f_cond, Vector2(x, y + 12), "MARCAR", 11, Color(1, 1, 1, 0.7))
 	x += 58

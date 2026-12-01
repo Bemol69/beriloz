@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://boby2w82k4nf3"
 path.bptc="res://.godot/imported/rubber.png-cbbe9fa777b2e8badd1088521bb75bbd.bptc.ctex"
+path.astc="res://.godot/imported/rubber.png-cbbe9fa777b2e8badd1088521bb75bbd.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/rubber.png"
-dest_files=["res://.godot/imported/rubber.png-cbbe9fa777b2e8badd1088521bb75bbd.bptc.ctex"]
+dest_files=["res://.godot/imported/rubber.png-cbbe9fa777b2e8badd1088521bb75bbd.bptc.ctex", "res://.godot/imported/rubber.png-cbbe9fa777b2e8badd1088521bb75bbd.astc.ctex"]
 
 [params]
 

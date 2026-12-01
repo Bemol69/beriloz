@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfs0yqen6c7oe"
 path.bptc="res://.godot/imported/floor_base_r.png-ccaa150e3aed50cefea040a1c71ec95a.bptc.ctex"
+path.astc="res://.godot/imported/floor_base_r.png-ccaa150e3aed50cefea040a1c71ec95a.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/floor_base_r.png"
-dest_files=["res://.godot/imported/floor_base_r.png-ccaa150e3aed50cefea040a1c71ec95a.bptc.ctex"]
+dest_files=["res://.godot/imported/floor_base_r.png-ccaa150e3aed50cefea040a1c71ec95a.bptc.ctex", "res://.godot/imported/floor_base_r.png-ccaa150e3aed50cefea040a1c71ec95a.astc.ctex"]
 
 [params]
 

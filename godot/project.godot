@@ -20,6 +20,7 @@ window/stretch/mode="canvas_items"
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
 occlusion_culling/use_occlusion_culling=true
 environment/screen_space_reflection/roughness_quality=2
 textures/default_filters/anisotropic_filtering_level=4
@@ -35,3 +36,12 @@ environment/volumetric_fog/volume_depth=64
 [physics]
 
 common/physics_ticks_per_second=60
+
+[xr]
+
+openxr/enabled=false
+openxr/enabled.android=true
+openxr/startup_alert=false
+openxr/foveation_level=3
+openxr/foveation_dynamic=true
+shaders/enabled=true

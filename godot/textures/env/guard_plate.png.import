@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://kfctddnwhpai"
 path.bptc="res://.godot/imported/guard_plate.png-8b30da3d7e5ce07edd80e6aae7c1945e.bptc.ctex"
+path.astc="res://.godot/imported/guard_plate.png-8b30da3d7e5ce07edd80e6aae7c1945e.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/guard_plate.png"
-dest_files=["res://.godot/imported/guard_plate.png-8b30da3d7e5ce07edd80e6aae7c1945e.bptc.ctex"]
+dest_files=["res://.godot/imported/guard_plate.png-8b30da3d7e5ce07edd80e6aae7c1945e.bptc.ctex", "res://.godot/imported/guard_plate.png-8b30da3d7e5ce07edd80e6aae7c1945e.astc.ctex"]
 
 [params]
 

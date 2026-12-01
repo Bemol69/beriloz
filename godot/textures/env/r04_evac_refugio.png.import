@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://qe8jjsc8c52n"
 path.s3tc="res://.godot/imported/r04_evac_refugio.png-d849f27a83c5a9a4b708d04cc1e272f1.s3tc.ctex"
+path.etc2="res://.godot/imported/r04_evac_refugio.png-d849f27a83c5a9a4b708d04cc1e272f1.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/r04_evac_refugio.png"
-dest_files=["res://.godot/imported/r04_evac_refugio.png-d849f27a83c5a9a4b708d04cc1e272f1.s3tc.ctex"]
+dest_files=["res://.godot/imported/r04_evac_refugio.png-d849f27a83c5a9a4b708d04cc1e272f1.s3tc.ctex", "res://.godot/imported/r04_evac_refugio.png-d849f27a83c5a9a4b708d04cc1e272f1.etc2.ctex"]
 
 [params]
 

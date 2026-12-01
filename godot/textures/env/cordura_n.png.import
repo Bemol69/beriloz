@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bh1b0pjqfht8v"
 path.s3tc="res://.godot/imported/cordura_n.png-65e6044fb0e32be3d3bc38ece8bab6d2.s3tc.ctex"
+path.etc2="res://.godot/imported/cordura_n.png-65e6044fb0e32be3d3bc38ece8bab6d2.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/cordura_n.png"
-dest_files=["res://.godot/imported/cordura_n.png-65e6044fb0e32be3d3bc38ece8bab6d2.s3tc.ctex"]
+dest_files=["res://.godot/imported/cordura_n.png-65e6044fb0e32be3d3bc38ece8bab6d2.s3tc.ctex", "res://.godot/imported/cordura_n.png-65e6044fb0e32be3d3bc38ece8bab6d2.etc2.ctex"]
 
 [params]
 

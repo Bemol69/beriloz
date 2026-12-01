@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqcupkld4l1h4"
 path.bptc="res://.godot/imported/mud_n.png-1e3d63f02b395fc60e74298f22ee9fe0.bptc.ctex"
+path.astc="res://.godot/imported/mud_n.png-1e3d63f02b395fc60e74298f22ee9fe0.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/mud_n.png"
-dest_files=["res://.godot/imported/mud_n.png-1e3d63f02b395fc60e74298f22ee9fe0.bptc.ctex"]
+dest_files=["res://.godot/imported/mud_n.png-1e3d63f02b395fc60e74298f22ee9fe0.bptc.ctex", "res://.godot/imported/mud_n.png-1e3d63f02b395fc60e74298f22ee9fe0.astc.ctex"]
 
 [params]
 

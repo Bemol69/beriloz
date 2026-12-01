@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvh0shybb4jhb"
 path.bptc="res://.godot/imported/rock.png-38e9ef7111bc0fea58abe95b8d63e94b.bptc.ctex"
+path.astc="res://.godot/imported/rock.png-38e9ef7111bc0fea58abe95b8d63e94b.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/rock.png"
-dest_files=["res://.godot/imported/rock.png-38e9ef7111bc0fea58abe95b8d63e94b.bptc.ctex"]
+dest_files=["res://.godot/imported/rock.png-38e9ef7111bc0fea58abe95b8d63e94b.bptc.ctex", "res://.godot/imported/rock.png-38e9ef7111bc0fea58abe95b8d63e94b.astc.ctex"]
 
 [params]
 

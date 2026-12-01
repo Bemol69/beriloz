@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c25pvj5hgd510"
 path.bptc="res://.godot/imported/poly.png-4243f315c49188dbb25bb87de9facb9f.bptc.ctex"
+path.astc="res://.godot/imported/poly.png-4243f315c49188dbb25bb87de9facb9f.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/poly.png"
-dest_files=["res://.godot/imported/poly.png-4243f315c49188dbb25bb87de9facb9f.bptc.ctex"]
+dest_files=["res://.godot/imported/poly.png-4243f315c49188dbb25bb87de9facb9f.bptc.ctex", "res://.godot/imported/poly.png-4243f315c49188dbb25bb87de9facb9f.astc.ctex"]
 
 [params]
 

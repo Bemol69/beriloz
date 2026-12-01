@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://csmjix3sxocub"
 path.s3tc="res://.godot/imported/pm_acero.png-41454febd741eca95562bdc5731b05ca.s3tc.ctex"
+path.etc2="res://.godot/imported/pm_acero.png-41454febd741eca95562bdc5731b05ca.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/pm_acero.png"
-dest_files=["res://.godot/imported/pm_acero.png-41454febd741eca95562bdc5731b05ca.s3tc.ctex"]
+dest_files=["res://.godot/imported/pm_acero.png-41454febd741eca95562bdc5731b05ca.s3tc.ctex", "res://.godot/imported/pm_acero.png-41454febd741eca95562bdc5731b05ca.etc2.ctex"]
 
 [params]
 

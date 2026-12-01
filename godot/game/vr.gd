@@ -1,0 +1,846 @@
+extends Node3D
+## Jugador VR para Meta Quest 3 (OpenXR). world.gd lo arma cuando el casco esta funcionando (APK del Quest, o
+## en el PC con "--xr-mode on") o con "-- --autotest --vr" (prueba sin casco: los mandos se simulan con 'sim').
+##
+## El cuerpo sigue siendo el CharacterBody3D de player.gd (colisiones, pasos, agua, aliento); aqui se le pone
+## encima un XROrigin3D con la camara del casco y los dos mandos. Los botones mandan las mismas teclas que el
+## teclado del PC, asi el juego no necesita una segunda logica para VR.
+##
+## MANDOS
+##  Izquierdo  stick: caminar hacia donde mira la cabeza · clic del stick (mantener): correr
+##             X: lampara del casco · Y: abrir y cerrar la mochila · Menu: pausa · gatillo: GPS
+##  Derecho    mano con guante. Grip: agarrar lo que esta al alcance de la mano (mochila, casco, objetos)
+##             gatillo: usar lo que apunta el rayo (puertas, panel de clave, robots) · A: aceptar · B: volver
+##             stick: giro de 30 grados (en la mochila, el panel y los menus: moverse por las opciones)
+##             clic del stick: sacar o guardar la picota
+##  Agacharse  agachandose de verdad: manda la altura del casco sobre el piso.
+##  En la mochila: X combina; gatillo izq., grip izq. y clic stick izq. van a los bolsillos 1, 2 y 3.
+
+const TURN := 0.5235988                  # 30 grados por golpe de stick
+const RAY_LEN := 3.0
+const REACH := 0.17                      # radio de la mano para agarrar (m)
+const HANDS := "res://addons/godot-xr-tools/hands/"
+const NAV_MODES := ["inv", "keypad", "menu", "term", "map"]
+
+var world
+var player
+var live := false                        # hay un casco OpenXR entregando imagen
+var xr: XRInterface
+var origin: XROrigin3D
+var cam: XRCamera3D
+var ctl_l: XRController3D
+var ctl_r: XRController3D
+var aim_r: XRController3D
+var hand_l: Node3D
+var hand_r: Node3D
+var tree_l: AnimationTree
+var tree_r: AnimationTree
+var laser: MeshInstance3D
+var laser_mat: StandardMaterial3D
+var dot: MeshInstance3D
+var ui_vp: SubViewport
+var panel: MeshInstance3D
+var panel_dir := Vector3.ZERO
+var fade: MeshInstance3D
+var fade_mat: StandardMaterial3D
+
+var sim := {}                            # prueba sin casco: "l_stick"/"r_stick" Vector2, "r_trigger_click" bool...
+var prev := {}
+var stand_h := 1.62                      # altura de los ojos de pie (se aprende con el uso)
+var head_h := 1.62
+var wall_k := 0.0                        # la cabeza metida en una pared: se oscurece la vista
+var turn_ready := true
+var nav_dir := Vector2i.ZERO
+var nav_t := 0.0
+var last_ui := "?"
+var focus_src := ""                      # "mano" si lo enfocado esta al alcance del guante, "rayo" si no
+var e_down := false
+var hmd_paused := false
+var carried: Array = []                  # [copia, mano, edad]
+
+
+func setup(w) -> void:
+	world = w
+	player = w.player
+	name = "VR"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	xr = XRServer.find_interface("OpenXR")
+	live = xr != null and xr.is_initialized()
+	if live:
+		var vp := get_viewport()
+		vp.use_xr = true
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		# el visor marca el ritmo (72/90 Hz): la fisica va al mismo paso para que caminar no tirite
+		var hz := 72.0
+		if xr is OpenXRInterface:
+			hz = maxf((xr as OpenXRInterface).display_refresh_rate, 60.0)
+		Engine.physics_ticks_per_second = int(round(hz))
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.msaa_3d = Viewport.MSAA_2X
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = 1.0
+		vp.positional_shadow_atlas_size = 2048
+		if xr is OpenXRInterface:
+			var ox := xr as OpenXRInterface
+			ox.session_visible.connect(_lost_focus)
+			ox.session_stopping.connect(_lost_focus)
+			ox.session_focussed.connect(_got_focus)
+			ox.pose_recentered.connect(func(): XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true))
+	_build_rig()
+	_build_hands()
+	_build_laser()
+	_build_panel()
+	_build_fade()
+	_patch_world()
+	print("VR listo: casco=%s fisica=%d Hz" % [live, Engine.physics_ticks_per_second])
+
+
+# ------------------------------------------------------------------ armado
+func _build_rig() -> void:
+	origin = XROrigin3D.new()
+	origin.name = "OrigenVR"
+	player.add_child(origin)              # el origen va en los pies del cuerpo y gira con el
+	cam = XRCamera3D.new()
+	cam.name = "CascoVR"
+	cam.near = 0.05
+	cam.far = 120.0
+	origin.add_child(cam)
+	var old: Camera3D = player.cam
+	for ch in old.get_children():
+		ch.reparent(cam, false)          # lampara del casco y polvo en suspension siguen a la cabeza real
+	player.cam = cam
+	old.queue_free()
+	player.vr = self
+	cam.current = true
+	ctl_l = _controller("left_hand", &"grip")
+	ctl_r = _controller("right_hand", &"grip")
+	aim_r = _controller("right_hand", &"aim")
+	if not live:
+		cam.position = Vector3(0, head_h, 0)
+		ctl_l.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), Vector3(-0.2, 1.08, -0.32))
+		ctl_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), Vector3(0.2, 1.08, -0.34))
+		aim_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8.0)), Vector3(0.2, 1.1, -0.38))
+
+
+func _controller(tracker: String, pose: StringName) -> XRController3D:
+	var c := XRController3D.new()
+	c.tracker = tracker
+	c.pose = pose
+	c.show_when_tracked = false
+	origin.add_child(c)
+	return c
+
+
+## Manos con guante de Godot XR Tools (CC0, ver RECURSOS/LICENCIA_MANOS_VR.md). La pose "grip" del Quest viene
+## girada unos 60 grados respecto de la mano: se corrige igual que en XR Tools.
+func _build_hands() -> void:
+	var r: Array = _make_hand(true)
+	hand_r = r[0]
+	tree_r = r[1]
+	ctl_r.add_child(hand_r)
+	var l: Array = _make_hand(false)
+	hand_l = l[0]
+	tree_l = l[1]
+	ctl_l.add_child(hand_l)
+
+
+func _make_hand(right: bool) -> Array:
+	var side := "right" if right else "left"
+	var wrap := Node3D.new()
+	wrap.name = "Mano_" + side
+	wrap.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-60.0)), Vector3.ZERO)
+	var model: Node3D = load(HANDS + "model/Hand_low_%s.gltf" % ("R" if right else "L")).instantiate()
+	wrap.add_child(model)
+	var ap: AnimationPlayer = load(HANDS + "animations/%s/AnimationPlayer.tscn" % side).instantiate()
+	model.add_child(ap)
+	var at := AnimationTree.new()
+	wrap.add_child(at)
+	at.tree_root = load(HANDS + "animations/%s/hand_blend_tree.tres" % side)
+	at.root_node = at.get_path_to(model)
+	at.anim_player = at.get_path_to(ap)
+	at.active = true
+	var mat: Material = _glove_material()
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat
+	return [wrap, at]
+
+
+var _glove: Material
+func _glove_material() -> Material:
+	## guante de trabajo: la textura del guante de XR Tools oscurecida y mas aspera (cuero/nitrilo usado)
+	if _glove == null:
+		var m: BaseMaterial3D = (load(HANDS + "materials/labglove.tres") as BaseMaterial3D).duplicate()
+		m.albedo_color = Color(0.42, 0.4, 0.37)
+		m.clearcoat_enabled = false
+		m.roughness = 1.0
+		_glove = m
+	return _glove
+
+
+func _build_laser() -> void:
+	laser = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.0025, 0.0025, 1.0)
+	laser.mesh = bm
+	laser_mat = StandardMaterial3D.new()
+	laser_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	laser_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	laser_mat.albedo_color = Color(0.8, 0.86, 0.9, 0.22)
+	laser.material_override = laser_mat
+	laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	aim_r.add_child(laser)
+	dot = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.007
+	sm.height = 0.014
+	sm.radial_segments = 8
+	sm.rings = 4
+	dot.mesh = sm
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.albedo_color = Color(0.85, 0.95, 1.0)
+	dot.material_override = dm
+	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dot.top_level = true
+	aim_r.add_child(dot)
+
+
+## La interfaz 2D (ui.gd) se dibuja en una SubViewport y se muestra en un panel delante de la cabeza:
+## en el casco no existe "la pantalla".
+func _build_panel() -> void:
+	ui_vp = SubViewport.new()
+	ui_vp.name = "InterfazVR"
+	ui_vp.size = Vector2i(1708, 960)
+	ui_vp.size_2d_override = Vector2i(854, 480)
+	ui_vp.size_2d_override_stretch = true
+	ui_vp.transparent_bg = true
+	ui_vp.disable_3d = true
+	ui_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(ui_vp)
+	world.ui.reparent(ui_vp, false)
+	panel = MeshInstance3D.new()
+	panel.name = "PanelVR"
+	var q := QuadMesh.new()
+	q.size = Vector2(2.0, 1.125)
+	panel.mesh = q
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.albedo_texture = ui_vp.get_texture()
+	pm.no_depth_test = true                   # nunca se mete dentro de una pared
+	pm.render_priority = 20
+	pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	panel.material_override = pm
+	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	panel.top_level = true
+	add_child(panel)
+
+
+func _build_fade() -> void:
+	fade = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.3
+	sm.height = 0.6
+	sm.radial_segments = 16
+	sm.rings = 8
+	sm.flip_faces = true
+	fade.mesh = sm
+	fade_mat = StandardMaterial3D.new()
+	fade_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fade_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fade_mat.albedo_color = Color(0, 0, 0, 1)
+	fade_mat.no_depth_test = true
+	fade_mat.render_priority = 10             # el panel (20) queda encima: los textos del prologo se leen
+	fade.material_override = fade_mat
+	fade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cam.add_child(fade)
+
+
+## Lo que en el PC es un efecto de pantalla completa no tiene sentido en un panel flotante.
+func _patch_world() -> void:
+	var u = world.ui
+	u.vr = true
+	for ch in u.get_children():
+		if ch is CanvasLayer:
+			(ch as CanvasLayer).visible = false     # filtro de imagen (post.gdshader)
+	u.backdrop.material = null
+	u.backdrop.color = Color(0.015, 0.02, 0.025, 0.86)
+	u.drop_rect.material = null
+	u.drop_rect.color = Color(0, 0, 0, 0)
+	u.fade_r.self_modulate.a = 0.0             # el fundido a negro lo hace la esfera del casco
+	if world.mask_vp != null:
+		world.mask_vp.queue_free()
+		world.mask_vp = null
+		world.outline_rect.visible = false
+
+
+# ------------------------------------------------------------------ entrada de los mandos
+func _ctl(side: String) -> XRController3D:
+	return ctl_l if side == "l" else ctl_r
+
+
+func _b(side: String, btn: String) -> bool:
+	if not live:
+		return bool(sim.get(side + "_" + btn, false))
+	return _ctl(side).is_button_pressed(btn)
+
+
+func _f(side: String, axis: String) -> float:
+	if not live:
+		return float(sim.get(side + "_" + axis, 1.0 if _b(side, axis + "_click") else 0.0))
+	return _ctl(side).get_float(axis)
+
+
+func _stick(side: String) -> Vector2:
+	var v: Vector2 = sim.get(side + "_stick", Vector2.ZERO) if not live else _ctl(side).get_vector2("primary")
+	return v if v.length() > 0.15 else Vector2.ZERO
+
+
+## +1 al apretar, -1 al soltar, 0 si no cambio (se llama una sola vez por cuadro por boton)
+func _edge(side: String, btn: String) -> int:
+	var now := _b(side, btn)
+	var k := side + btn
+	var was: bool = prev.get(k, false)
+	prev[k] = now
+	if now and not was:
+		return 1
+	if was and not now:
+		return -1
+	return 0
+
+
+func _key(k: int, pressed := true) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+
+func _tap(k: int) -> void:
+	_key(k, true)
+	_key(k, false)
+
+
+func _poll_input(d: float) -> void:
+	var ed := {}
+	for s in ["l", "r"]:
+		for b in ["trigger_click", "grip_click", "ax_button", "by_button", "menu_button", "primary_click"]:
+			ed[s + b] = _edge(s, b)
+	var um: String = world.ui_mode
+	var playing: bool = world.mode == "play" and um == ""
+	# --- gatillo derecho y A: "E" (usar / aceptar). El gatillo se mantiene como E mantenida (bajar el pique).
+	if ed["rtrigger_click"] == 1:
+		if playing and player.focus == null and world.pickaxe != null and world.pickaxe.out:
+			world.pickaxe.swing()
+		else:
+			_key(KEY_E, true)
+			e_down = true
+		_buzz(ctl_r, 0.15, 0.03)
+	elif ed["rtrigger_click"] == -1 and e_down:
+		_key(KEY_E, false)
+		e_down = false
+	if ed["rax_button"] == 1:
+		_tap(KEY_E)
+	# --- B: volver / cerrar (en el juego libre no hace nada: asi no se pausa sin querer)
+	if ed["rby_button"] == 1 and (um != "" or world.mode != "play"):
+		_tap(KEY_ESCAPE)
+	# --- menu del mando izquierdo: pausa
+	if ed["lmenu_button"] == 1:
+		_tap(KEY_ESCAPE)
+	# --- Y: abrir y cerrar la mochila (el mismo boton)
+	if ed["lby_button"] == 1:
+		_tap(KEY_TAB)
+	if um == "inv":
+		if ed["lax_button"] == 1:
+			_tap(KEY_C)
+		if ed["ltrigger_click"] == 1:
+			_tap(KEY_1)
+		if ed["lgrip_click"] == 1:
+			_tap(KEY_2)
+		if ed["lprimary_click"] == 1:
+			_tap(KEY_3)
+	elif playing:
+		if ed["lax_button"] == 1:
+			_tap(KEY_F)
+		if ed["ltrigger_click"] == 1:
+			_tap(KEY_M)
+		if ed["rprimary_click"] == 1:
+			_tap(KEY_Q)
+		if ed["rgrip_click"] == 1:
+			_grab(ctl_r, true)
+		if ed["lgrip_click"] == 1:
+			_grab(ctl_l, false)
+	elif um == "map" and ed["ltrigger_click"] == 1:
+		_tap(KEY_M)
+	# --- stick derecho: giro en el juego, flechas en los menus
+	var rs := _stick("r")
+	if um in NAV_MODES:
+		var nd := Vector2i.ZERO
+		if absf(rs.x) > 0.6 and absf(rs.x) >= absf(rs.y):
+			nd = Vector2i(int(signf(rs.x)), 0)
+		elif absf(rs.y) > 0.6:
+			nd = Vector2i(0, -int(signf(rs.y)))       # stick arriba = subir en la lista
+		if nd != nav_dir:
+			nav_dir = nd
+			nav_t = 0.0
+			if nd != Vector2i.ZERO:
+				_tap(_arrow(nd))
+		elif nd != Vector2i.ZERO:
+			nav_t += d
+			if nav_t > 0.32:
+				nav_t = 0.18
+				_tap(_arrow(nd))
+	else:
+		nav_dir = Vector2i.ZERO
+		if absf(rs.x) > 0.7 and turn_ready and playing and world.hiding == null:
+			turn_ready = false
+			player.yaw -= signf(rs.x) * TURN
+		elif absf(rs.x) < 0.3:
+			turn_ready = true
+
+
+func _arrow(v: Vector2i) -> int:
+	if v.x > 0:
+		return KEY_RIGHT
+	if v.x < 0:
+		return KEY_LEFT
+	return KEY_DOWN if v.y > 0 else KEY_UP
+
+
+func _buzz(c: XRController3D, amp: float, dur: float) -> void:
+	if live:
+		c.trigger_haptic_pulse("haptic", 0.0, amp, dur, 0.0)
+
+
+# ------------------------------------------------------------------ llamado desde player.gd
+func move_input() -> Vector2:
+	var v := _stick("l")
+	return Vector2(v.x, -v.y)
+
+
+func run_input() -> bool:
+	return _b("l", "primary_click")
+
+
+func move_basis() -> Basis:
+	var f := -cam.global_basis.z
+	f.y = 0.0
+	if f.length() < 0.05:
+		return player.global_basis
+	return Basis.looking_at(f.normalized())
+
+
+## Agachado si los ojos bajan de ~74 % de la altura de pie (con margen para no parpadear entre estados).
+func head_low(now_crouched: bool) -> bool:
+	var th := minf(1.25, stand_h * 0.74)
+	return head_h < (th + 0.08 if now_crouched else th)
+
+
+## Antes de moverse: el cuerpo sigue a la cabeza cuando uno camina por la pieza real (escala de habitacion).
+func pre_move(d: float) -> void:
+	head_h = cam.position.y
+	if head_h > 0.9:
+		stand_h = clampf(maxf(stand_h - d * 0.004, head_h), 1.2, 2.05)
+	var hp: Vector3 = origin.transform * cam.position
+	var off := Vector3(hp.x, 0.0, hp.z)
+	if off.length() > 0.01 and world.hiding == null and not world.riding:
+		var g: Vector3 = player.global_basis * off
+		var col: KinematicCollision3D = player.move_and_collide(g)
+		var travel: Vector3 = g if col == null else col.get_travel()
+		travel.y = 0.0
+		origin.position -= player.global_basis.inverse() * travel
+		hp = origin.transform * cam.position
+	# cabeza metida en la roca o en un mueble: la vista se va a negro en vez de mostrar el interior
+	var stuck := Vector2(hp.x, hp.z).length()
+	wall_k = move_toward(wall_k, smoothstep(0.12, 0.3, stuck), d * 4.0)
+
+
+## Despues de moverse: que enfoca la mano o el rayo.
+func post_move(_d: float) -> void:
+	var f: Node = null
+	focus_src = ""
+	var free: bool = world.mode == "play" and world.ui_mode == ""
+	if free:
+		f = _near_inter(ctl_r.global_position)
+		if f != null:
+			focus_src = "mano"
+		else:
+			f = _ray_inter()
+			if f != null:
+				focus_src = "rayo"
+	if not is_instance_valid(player.focus):
+		player.focus = null
+	if f != player.focus:
+		world.set_focus(player.focus, f)
+		player.focus = f
+
+
+var _ray_hit := Vector3.ZERO
+var _ray_ok := false
+
+
+func _ray_inter() -> Node:
+	var from := aim_r.global_position
+	var to := from - aim_r.global_basis.z * RAY_LEN
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 16 | 32)
+	q.exclude = [player.get_rid()]
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(q)
+	var skip: Array[RID] = [player.get_rid()]
+	while not hit.is_empty() and hit["collider"].has_meta("pass_ray") and skip.size() < 5:
+		skip.append((hit["collider"] as CollisionObject3D).get_rid())
+		q.exclude = skip
+		hit = space.intersect_ray(q)
+	_ray_ok = not hit.is_empty()
+	_ray_hit = hit["position"] if _ray_ok else to
+	if _ray_ok and hit["collider"].has_meta("inter"):
+		return hit["collider"]
+	return null
+
+
+## Lo interactivo que queda dentro del alcance de la mano (no los robots: a ellos se les habla con el rayo).
+func _near_inter(p: Vector3) -> Node:
+	var sh := SphereShape3D.new()
+	sh.radius = REACH
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.transform = Transform3D(Basis(), p)
+	q.collision_mask = 16 | 32
+	var best: Node = null
+	var bd := 1e9
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var c = r["collider"]
+		if c == null or not c.has_meta("inter") or c.has_meta("pass_ray"):
+			continue
+		if String((c.get_meta("inter") as Dictionary).get("kind", "")) in ["talk", "rock", "winze"]:
+			continue
+		var dd: float = (c as Node3D).global_position.distance_to(p)
+		if dd < bd:
+			bd = dd
+			best = c
+	return best
+
+
+## Grip: agarra lo que esta al alcance; con la mano derecha, si no hay nada cerca, lo que apunta el rayo.
+func _grab(c: XRController3D, allow_ray: bool) -> void:
+	var f: Node = _near_inter(c.global_position)
+	if f == null and allow_ray and player.focus != null and is_instance_valid(player.focus) and focus_src == "rayo":
+		var k := String((player.focus.get_meta("inter") as Dictionary).get("kind", ""))
+		if k in ["take_pack", "take_helmet", "grab", "pick", "gps", "open", "search"]:
+			f = player.focus
+	if f == null:
+		return
+	var vis: Node3D = f.get_meta("outline_node") if f.has_meta("outline_node") else null
+	var copy: Node3D = null
+	if vis != null and String((f.get_meta("inter") as Dictionary).get("kind", "")) in ["take_pack", "take_helmet", "grab", "pick"]:
+		copy = _visual_copy(vis)
+	world.interact(f)
+	_buzz(c, 0.5, 0.08)
+	var taken: bool = not is_instance_valid(vis) or not vis.is_visible_in_tree() or not is_instance_valid(f) or f.is_queued_for_deletion()
+	if copy != null and taken:
+		# la cosa queda un momento en el guante y despues se guarda (mochila a la espalda, casco a la cabeza)
+		var hand: Node3D = hand_r if c == ctl_r else hand_l
+		hand.add_child(copy)
+		copy.global_transform = vis.global_transform if is_instance_valid(vis) else hand.global_transform
+		carried.append([copy, c, 0.0, copy.position])
+	elif copy != null:
+		copy.queue_free()
+
+
+func _visual_copy(vis: Node3D) -> Node3D:
+	var cp: Node3D = vis.duplicate(0) as Node3D
+	for n in cp.find_children("*", "CollisionObject3D", true, false):
+		if is_instance_valid(n):
+			n.free()
+	for n in cp.find_children("*", "Light3D", true, false):
+		if is_instance_valid(n):
+			n.free()
+	cp.set_script(null)
+	cp.visible = true
+	return cp
+
+
+func _update_carried(d: float) -> void:
+	for it in carried:
+		if not is_instance_valid(it[0]):
+			continue
+		var cp: Node3D = it[0]
+		it[2] = float(it[2]) + d
+		var age: float = it[2]
+		var held: bool = age < 0.55 or (_b("r" if it[1] == ctl_r else "l", "grip_click") and age < 2.5)
+		if held:
+			cp.position = (it[3] as Vector3).lerp(Vector3(0.0, -0.02, 0.06), smoothstep(0.0, 0.18, age))
+		else:
+			cp.scale = cp.scale.move_toward(Vector3.ZERO, d * 4.0)
+			cp.global_position = cp.global_position.lerp(cam.global_position + cam.global_basis.z * 0.25, 1.0 - exp(-d * 9.0))
+			if cp.scale.x <= 0.02:
+				cp.queue_free()
+	carried = carried.filter(func(x): return is_instance_valid(x[0]))
+
+
+# ------------------------------------------------------------------ cada cuadro
+func _process(d: float) -> void:
+	if not cam.current:
+		cam.current = true            # la intro y algunas escenas usan otra camara: con casco solo vale la del casco
+	_poll_input(d)
+	_update_panel(d)
+	_update_fade(d)
+	_update_hands()
+	_update_laser()
+	_update_carried(d)
+
+
+func _update_panel(d: float) -> void:
+	var um: String = world.ui_mode
+	var big: bool = um != "" or world.mode != "play"
+	var opened := um != last_ui
+	last_ui = um
+	var h := cam.global_transform
+	var fwd := -h.basis.z
+	if not big:
+		fwd.y = clampf(fwd.y, -0.6, 0.35)
+	else:
+		fwd.y = clampf(fwd.y, -0.3, 0.3)
+	fwd = fwd.normalized()
+	if opened or panel_dir == Vector3.ZERO:
+		panel_dir = fwd                 # al abrir la mochila, una nota o el panel, aparece justo al frente
+	else:
+		var ang := panel_dir.angle_to(fwd)
+		# los avisos siguen a la mirada con calma; un menu abierto se queda quieto salvo que uno se de vuelta
+		if not big or ang > 0.9:
+			panel_dir = panel_dir.slerp(fwd, 1.0 - exp(-d * (2.2 if not big else 3.0))).normalized()
+	var dist := 1.3 if big else 1.6
+	panel.global_transform = Transform3D(Basis.looking_at(panel_dir), h.origin + panel_dir * dist + Vector3(0, -0.06, 0))
+
+
+func _update_fade(d: float) -> void:
+	var a: float = world.ui.fade_r.color.a
+	if world.mode in ["intro", "menu"]:
+		a = 1.0
+	a = maxf(a, wall_k)
+	fade_mat.albedo_color.a = a
+	fade.visible = a > 0.003
+
+
+func _update_hands() -> void:
+	tree_r.set("parameters/Grip/blend_amount", _f("r", "grip"))
+	tree_r.set("parameters/Trigger/blend_amount", _f("r", "trigger"))
+	tree_l.set("parameters/Grip/blend_amount", _f("l", "grip"))
+	tree_l.set("parameters/Trigger/blend_amount", _f("l", "trigger"))
+
+
+func _update_laser() -> void:
+	var on: bool = world.mode == "play" and world.ui_mode == "" and focus_src != "mano"
+	laser.visible = on
+	dot.visible = on and _ray_ok
+	if not on:
+		return
+	var from := aim_r.global_position
+	var l := maxf(from.distance_to(_ray_hit), 0.05)
+	laser.scale = Vector3(1, 1, l)
+	laser.position = Vector3(0, 0, -l * 0.5)
+	laser_mat.albedo_color = Color(0.8, 0.95, 1.0, 0.5) if player.focus != null else Color(0.8, 0.86, 0.9, 0.18)
+	dot.global_position = _ray_hit
+
+
+func _lost_focus() -> void:
+	if not get_tree().paused:
+		hmd_paused = true
+		get_tree().paused = true
+
+
+func _got_focus() -> void:
+	if hmd_paused:
+		hmd_paused = false
+		get_tree().paused = false
+
+
+# ------------------------------------------------------------------ prueba sin casco (-- --autotest --vr)
+func _press(btn: String, hold := 0.12) -> void:
+	sim[btn] = true
+	await world._wait(hold)
+	sim[btn] = false
+	await world._wait(0.12)
+
+
+func _aim_at(p: Vector3) -> void:
+	var from := aim_r.global_position
+	aim_r.global_transform = Transform3D(Basis.looking_at((p - from).normalized()), from)
+
+
+func _hand_to(p: Vector3) -> void:
+	ctl_r.global_position = p
+
+
+func _kp_goto(i: int) -> void:
+	var guard := 0
+	while world.kp_sel != i and guard < 12:
+		guard += 1
+		var dx: int = i % 3 - world.kp_sel % 3
+		var dy: int = i / 3 - world.kp_sel / 3
+		if dx != 0:
+			sim["r_stick"] = Vector2(signf(dx), 0)
+		else:
+			sim["r_stick"] = Vector2(0, -signf(dy))
+		await world._wait(0.08)
+		sim["r_stick"] = Vector2.ZERO
+		await world._wait(0.08)
+
+
+func run_test() -> void:
+	var w = world
+	var cor = w.level.base.corridor
+	var ok := {}
+	w._start_play()
+	player.global_position = cor.START
+	player.yaw = PI
+	await w._wait(1.2)
+	ok["rig"] = player.cam == cam and cam.current and hand_r.is_inside_tree() and w.ui.get_viewport() == ui_vp
+	print("VR rig: camara_casco=%s mano_der=%s panel=%s capa_ui_en_panel=%s" % [cam.current, hand_r.is_inside_tree(), panel.visible, w.ui.get_viewport() == ui_vp])
+	await w._shot("vr_inicio")
+	# las manos levantadas frente a la cara: la derecha cerrada a medias, la izquierda abierta
+	ctl_r.position = Vector3(0.13, 1.42, -0.36)
+	ctl_l.position = Vector3(-0.15, 1.38, -0.34)
+	sim["r_grip"] = 0.6
+	await w._wait(0.4)
+	await w._shot("vr_manos")
+	sim.erase("r_grip")
+	ctl_r.position = Vector3(0.2, 1.08, -0.34)
+	ctl_l.position = Vector3(-0.2, 1.08, -0.32)
+	# 1. stick izquierdo: caminar hacia donde mira la cabeza (mirando al norte, -z)
+	var p0: Vector3 = player.global_position
+	sim["l_stick"] = Vector2(0, 1)
+	await w._wait(1.0)
+	sim["l_stick"] = Vector2.ZERO
+	await w._wait(0.3)
+	var look := -cam.global_basis.z
+	look.y = 0.0
+	var walked: float = (player.global_position - p0).dot(look.normalized())
+	ok["caminar"] = walked > 0.8
+	print("VR caminar 1 s con stick: %.2f m hacia adelante" % walked)
+	# 2. stick derecho: giro de 30 grados
+	var y0: float = player.yaw
+	sim["r_stick"] = Vector2(1, 0)
+	await w._wait(0.15)
+	sim["r_stick"] = Vector2.ZERO
+	await w._wait(0.15)
+	var turned := rad_to_deg(wrapf(y0 - player.yaw, -PI, PI))
+	ok["giro"] = absf(turned - 30.0) < 1.0
+	print("VR giro: %.1f grados" % turned)
+	player.yaw = PI
+	# 3. escala de habitacion: la cabeza avanza 40 cm en la pieza real y el cuerpo la sigue
+	player.global_position = cor.START
+	await w._wait(0.3)
+	var b0: Vector3 = player.global_position
+	cam.position += Vector3(0, 0, -0.4)
+	await w._wait(0.3)
+	var follow: float = b0.distance_to(player.global_position)
+	var off: float = Vector2((origin.transform * cam.position).x, (origin.transform * cam.position).z).length()
+	ok["cabeza"] = follow > 0.3 and off < 0.05
+	print("VR cuerpo sigue a la cabeza: %.2f m (desfase restante %.3f m)" % [follow, off])
+	# 4. panel de clave: rayo + gatillo, stick + A para marcar 2071
+	player.global_position = Vector3(9.7, 0.1, -44.3)
+	player.yaw = PI - 0.51
+	await w._wait(0.5)
+	var kp: Node3D = null
+	var packb: Node3D = null
+	var helmb: Node3D = null
+	for n in w.level.base.find_children("*", "StaticBody3D", true, false):
+		if n.has_meta("inter"):
+			var kd := String(n.get_meta("inter").get("kind", ""))
+			if kd == "keypad":
+				kp = n
+			elif kd == "take_pack":
+				packb = n
+			elif kd == "take_helmet":
+				helmb = n
+	var kpc: Vector3 = (kp.get_child(0) as Node3D).global_position if kp != null else cor.panel.global_position
+	_aim_at(kpc)
+	await w._wait(0.3)
+	print("VR rayo al panel: foco=%s origen=%s aviso='%s'" % [player.focus != null, focus_src, w._prompt_text()])
+	await w._shot("vr_rayo_panel")
+	await _press("r_trigger_click")
+	ok["panel_abre"] = w.ui_mode == "keypad"
+	print("VR gatillo abre el panel: %s" % (w.ui_mode == "keypad"))
+	await w._wait(0.6)
+	await w._shot("vr_teclado")
+	for lab in ["2", "0", "7", "1"]:
+		await _kp_goto(["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].find(lab))
+		await _press("r_ax_button")
+	await w._wait(1.8)
+	ok["clave"] = cor.entry_state != "closed"
+	print("VR clave con stick y A: codigo='%s' estado=%s puerta=%s" % [w.kp_code, w.kp_state, cor.entry_state])
+	# 5. mochila y casco con el grip de la mano derecha
+	player.global_position = Vector3(9.5, 0.1, -40.1)
+	player.yaw = PI * 0.5
+	await w._wait(0.6)
+	await w._skip_dialog()
+	await w._wait(0.2)
+	await w._skip_dialog()
+	print("VR mochila en el perchero: %s gstep=%d ui=%s" % [packb != null, w.gstep, w.ui_mode])
+	_hand_to((packb.get_child(0) as Node3D).global_position)
+	await w._wait(0.3)
+	print("VR mano en la mochila: foco=%s origen=%s aviso='%s'" % [player.focus != null, focus_src, w._prompt_text()])
+	await w._shot("vr_mano_mochila")
+	sim["r_grip_click"] = true
+	await w._wait(0.35)
+	await w._shot("vr_agarra_mochila")
+	sim["r_grip_click"] = false
+	await w._wait(0.5)
+	ok["mochila"] = w.has_pack
+	print("VR grip toma la mochila: %s" % w.has_pack)
+	await w._skip_dialog()
+	# Y abre la mochila, Y la cierra
+	await _press("l_by_button")
+	await w._wait(0.6)
+	var opened: bool = w.ui_mode == "inv"
+	await w._shot("vr_mochila_abierta")
+	sim["r_stick"] = Vector2(1, 0)
+	await w._wait(0.1)
+	sim["r_stick"] = Vector2.ZERO
+	await _press("l_by_button")
+	await w._wait(0.4)
+	ok["inventario"] = opened and w.ui_mode != "inv"
+	print("VR Y abre mochila=%s, Y la cierra=%s" % [opened, w.ui_mode != "inv"])
+	await w._skip_dialog()
+	if helmb != null and is_instance_valid(helmb):
+		_hand_to((helmb.get_child(0) as Node3D).global_position)
+		await w._wait(0.3)
+		await _press("r_grip_click", 0.3)
+		await w._wait(0.4)
+	ok["casco"] = w.has_helmet
+	print("VR grip toma el casco: %s" % ok["casco"])
+	await w._skip_dialog()
+	await _press("l_ax_button")
+	ok["lampara"] = player.lamp.visible
+	print("VR X prende la lampara: %s" % player.lamp.visible)
+	await w._skip_dialog()
+	ctl_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), Vector3(0.2, 1.08, -0.34))
+	aim_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8.0)), Vector3(0.2, 1.1, -0.38))
+	# 6. agacharse de verdad bajo el andamio: de pie no pasa, con la cabeza abajo si
+	player.global_position = Vector3(10.3, 0.1, cor.DAMAGE_Z - 2.6)
+	player.yaw = PI
+	origin.position = Vector3.ZERO
+	cam.position = Vector3(0, 1.62, 0)
+	await w._wait(0.3)
+	sim["l_stick"] = Vector2(0, 1)
+	await w._wait(3.0)
+	var z_stand: float = player.global_position.z
+	cam.position = Vector3(0, 1.0, 0)
+	await w._wait(0.3)
+	var crouched: bool = player.crouched
+	await w._shot("vr_agachado")
+	await w._wait(4.5)
+	sim["l_stick"] = Vector2.ZERO
+	var z_low: float = player.global_position.z
+	cam.position = Vector3(0, 1.62, 0)
+	await w._wait(0.6)
+	ok["agacharse"] = z_stand < cor.DAMAGE_Z - 0.5 and crouched and z_low > cor.DAMAGE_Z + 1.2 and not player.crouched
+	print("VR agacharse: de pie llega a z=%.2f (tope %.2f), agachado=%s pasa a z=%.2f, de pie otra vez=%s" % [z_stand, cor.DAMAGE_Z - 0.5, crouched, z_low, not player.crouched])
+	await w._shot("vr_pasillo_lampara")
+	var bad := []
+	for k in ok:
+		if not ok[k]:
+			bad.append(k)
+	print("VR RESULTADO: %s (%d/%d) %s" % ["OK" if bad.is_empty() else "FALLA", ok.size() - bad.size(), ok.size(), bad])

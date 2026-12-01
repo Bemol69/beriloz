@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmkb2882y6d76"
 path.bptc="res://.godot/imported/inox_n.png-6861bf99aee50dda2b2c88427b4a6b63.bptc.ctex"
+path.astc="res://.godot/imported/inox_n.png-6861bf99aee50dda2b2c88427b4a6b63.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/inox_n.png"
-dest_files=["res://.godot/imported/inox_n.png-6861bf99aee50dda2b2c88427b4a6b63.bptc.ctex"]
+dest_files=["res://.godot/imported/inox_n.png-6861bf99aee50dda2b2c88427b4a6b63.bptc.ctex", "res://.godot/imported/inox_n.png-6861bf99aee50dda2b2c88427b4a6b63.astc.ctex"]
 
 [params]
 

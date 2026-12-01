@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://buom51jurtfkw"
 path.bptc="res://.godot/imported/enamel.png-a32f9460063ba516e1d58e08d145bcb8.bptc.ctex"
+path.astc="res://.godot/imported/enamel.png-a32f9460063ba516e1d58e08d145bcb8.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/enamel.png"
-dest_files=["res://.godot/imported/enamel.png-a32f9460063ba516e1d58e08d145bcb8.bptc.ctex"]
+dest_files=["res://.godot/imported/enamel.png-a32f9460063ba516e1d58e08d145bcb8.bptc.ctex", "res://.godot/imported/enamel.png-a32f9460063ba516e1d58e08d145bcb8.astc.ctex"]
 
 [params]
 

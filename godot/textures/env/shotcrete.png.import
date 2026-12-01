@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cslt0f8fstlfs"
 path.bptc="res://.godot/imported/shotcrete.png-0d957334b76342217862d34e6c85a0f5.bptc.ctex"
+path.astc="res://.godot/imported/shotcrete.png-0d957334b76342217862d34e6c85a0f5.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/shotcrete.png"
-dest_files=["res://.godot/imported/shotcrete.png-0d957334b76342217862d34e6c85a0f5.bptc.ctex"]
+dest_files=["res://.godot/imported/shotcrete.png-0d957334b76342217862d34e6c85a0f5.bptc.ctex", "res://.godot/imported/shotcrete.png-0d957334b76342217862d34e6c85a0f5.astc.ctex"]
 
 [params]
 

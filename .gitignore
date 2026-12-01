@@ -1,5 +1,7 @@
 # Cache e importaciones de Godot (se regeneran al abrir el proyecto)
 godot/.godot/
+# Plantilla de build de Android para el APK del Quest (se instala desde android_source.zip de las plantillas 4.7.2)
+godot/android/
 *.tmp
 *.blend1
 __pycache__/

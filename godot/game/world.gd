@@ -161,6 +161,9 @@ var cam_attr: CameraAttributesPractical
 var args: PackedStringArray
 var auto := false
 var mode := "intro"            # intro | play
+var vr = null                  # jugador VR (game/vr.gd) cuando el juego corre en el Meta Quest
+var kp_sel := 0                # tecla marcada en el panel de clave (mandos VR o flechas)
+var kp_cursor := false         # se dibuja el marco de la tecla marcada
 var ui_mode := ""              # "" | dialog | inv | map | search
 var inventory := {}
 var inv_ids: Array = []
@@ -276,6 +279,12 @@ func _ready() -> void:
 	ui.setup(self)
 	_make_outline_pass()
 	_make_z2_ui()
+	# (01-12) Meta Quest 3: con el casco puesto (o -- --vr en las pruebas) se arma el jugador VR (game/vr.gd)
+	var oxr := XRServer.find_interface("OpenXR")
+	if (oxr != null and oxr.is_initialized()) or "--vr" in args:
+		vr = load("res://game/vr.gd").new()
+		add_child(vr)
+		vr.setup(self)
 	intro_cam = Camera3D.new()
 	intro_cam.fov = 62
 	add_child(intro_cam)
@@ -297,7 +306,10 @@ func _ready() -> void:
 		var sp = load("res://game/splash_bemol.gd").new()
 		ui.add_child(sp)
 		await sp.run()
-		_start_menu()
+		if vr != null:
+			menu_done()          # en VR no hay tablero con mouse: de la presentacion se pasa al prologo
+		else:
+			_start_menu()
 
 
 # ------------------------------------------------------------------ AUDIO
@@ -1617,6 +1629,8 @@ func _open_keypad() -> void:
 		return
 	ui_mode = "keypad"
 	kp_state = "code"
+	kp_sel = 0
+	kp_cursor = vr != null
 	kp_code = ""
 	kp_t = 0.0
 	ui.keypad.visible = true
@@ -1652,6 +1666,21 @@ func _keypad_key(k: int) -> void:
 			play("volver", -8.0)
 		return
 	if kp_state != "code":
+		return
+	# (01-12) tecla marcada: flechas (o stick del mando VR) la mueven en la grilla 3x4 y E / Enter la aprieta
+	if k in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+		kp_cursor = true
+		var cx := kp_sel % 3 + (1 if k == KEY_RIGHT else (-1 if k == KEY_LEFT else 0))
+		var cy := kp_sel / 3 + (1 if k == KEY_DOWN else (-1 if k == KEY_UP else 0))
+		kp_sel = posmod(cy, 4) * 3 + posmod(cx, 3)
+		play3d("tecla", level.base.corridor.panel.global_position, -18.0, 1.4)
+		return
+	if k in [KEY_E, KEY_ENTER, KEY_KP_ENTER] and kp_cursor:
+		var lab: String = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"][kp_sel]
+		if lab == "*":
+			_keypad_key(KEY_BACKSPACE)
+		elif lab != "#":
+			_keypad_key(KEY_0 + int(lab))
 		return
 	var dig := -1
 	if k >= KEY_0 and k <= KEY_9:
@@ -3678,6 +3707,10 @@ func _autotest() -> void:
 		return
 	if "--pasillo" in args:
 		await _test_pasillo()
+		get_tree().quit()
+		return
+	if "--vr" in args and vr != null:
+		await vr.run_test()
 		get_tree().quit()
 		return
 	if "--mina640" in args:

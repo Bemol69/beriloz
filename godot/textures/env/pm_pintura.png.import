@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjlyxotxea86r"
 path.s3tc="res://.godot/imported/pm_pintura.png-d820eb6cdda872435eed7966f755c50c.s3tc.ctex"
+path.etc2="res://.godot/imported/pm_pintura.png-d820eb6cdda872435eed7966f755c50c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/pm_pintura.png"
-dest_files=["res://.godot/imported/pm_pintura.png-d820eb6cdda872435eed7966f755c50c.s3tc.ctex"]
+dest_files=["res://.godot/imported/pm_pintura.png-d820eb6cdda872435eed7966f755c50c.s3tc.ctex", "res://.godot/imported/pm_pintura.png-d820eb6cdda872435eed7966f755c50c.etc2.ctex"]
 
 [params]
 

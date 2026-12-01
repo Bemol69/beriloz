@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://biuqfe58m2ysd"
 path.bptc="res://.godot/imported/scoop_paint_orm.png-10f028a9801db5e4ba7e31d74f31b3b8.bptc.ctex"
+path.astc="res://.godot/imported/scoop_paint_orm.png-10f028a9801db5e4ba7e31d74f31b3b8.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/scoop_paint_orm.png"
-dest_files=["res://.godot/imported/scoop_paint_orm.png-10f028a9801db5e4ba7e31d74f31b3b8.bptc.ctex"]
+dest_files=["res://.godot/imported/scoop_paint_orm.png-10f028a9801db5e4ba7e31d74f31b3b8.bptc.ctex", "res://.godot/imported/scoop_paint_orm.png-10f028a9801db5e4ba7e31d74f31b3b8.astc.ctex"]
 
 [params]
 

@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm11mr3dan3lc"
 path.bptc="res://.godot/imported/hazard.png-87e581af36fbf2724c7bf487e52ca4ea.bptc.ctex"
+path.astc="res://.godot/imported/hazard.png-87e581af36fbf2724c7bf487e52ca4ea.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/hazard.png"
-dest_files=["res://.godot/imported/hazard.png-87e581af36fbf2724c7bf487e52ca4ea.bptc.ctex"]
+dest_files=["res://.godot/imported/hazard.png-87e581af36fbf2724c7bf487e52ca4ea.bptc.ctex", "res://.godot/imported/hazard.png-87e581af36fbf2724c7bf487e52ca4ea.astc.ctex"]
 
 [params]
 

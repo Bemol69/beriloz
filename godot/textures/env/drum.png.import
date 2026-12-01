@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3dwrc5axufrt"
 path.bptc="res://.godot/imported/drum.png-7863772a2a082d8b39ed269fba03508b.bptc.ctex"
+path.astc="res://.godot/imported/drum.png-7863772a2a082d8b39ed269fba03508b.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/drum.png"
-dest_files=["res://.godot/imported/drum.png-7863772a2a082d8b39ed269fba03508b.bptc.ctex"]
+dest_files=["res://.godot/imported/drum.png-7863772a2a082d8b39ed269fba03508b.bptc.ctex", "res://.godot/imported/drum.png-7863772a2a082d8b39ed269fba03508b.astc.ctex"]
 
 [params]
 

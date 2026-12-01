@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://beuri8f8tb8fh"
 path.s3tc="res://.godot/imported/r04_toma_t01.png-11a681cb0b668be499d1c0a46237bcc6.s3tc.ctex"
+path.etc2="res://.godot/imported/r04_toma_t01.png-11a681cb0b668be499d1c0a46237bcc6.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/r04_toma_t01.png"
-dest_files=["res://.godot/imported/r04_toma_t01.png-11a681cb0b668be499d1c0a46237bcc6.s3tc.ctex"]
+dest_files=["res://.godot/imported/r04_toma_t01.png-11a681cb0b668be499d1c0a46237bcc6.s3tc.ctex", "res://.godot/imported/r04_toma_t01.png-11a681cb0b668be499d1c0a46237bcc6.etc2.ctex"]
 
 [params]
 

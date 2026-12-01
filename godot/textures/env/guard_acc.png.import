@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2bi5fqp54emj"
 path.bptc="res://.godot/imported/guard_acc.png-0d85e5089217bcdb720feefa6b373261.bptc.ctex"
+path.astc="res://.godot/imported/guard_acc.png-0d85e5089217bcdb720feefa6b373261.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/guard_acc.png"
-dest_files=["res://.godot/imported/guard_acc.png-0d85e5089217bcdb720feefa6b373261.bptc.ctex"]
+dest_files=["res://.godot/imported/guard_acc.png-0d85e5089217bcdb720feefa6b373261.bptc.ctex", "res://.godot/imported/guard_acc.png-0d85e5089217bcdb720feefa6b373261.astc.ctex"]
 
 [params]
 

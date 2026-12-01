@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjvj0omo6se3r"
 path.bptc="res://.godot/imported/worn_n.png-05f52e58a732fe665bc6e7fe02aaf200.bptc.ctex"
+path.astc="res://.godot/imported/worn_n.png-05f52e58a732fe665bc6e7fe02aaf200.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/worn_n.png"
-dest_files=["res://.godot/imported/worn_n.png-05f52e58a732fe665bc6e7fe02aaf200.bptc.ctex"]
+dest_files=["res://.godot/imported/worn_n.png-05f52e58a732fe665bc6e7fe02aaf200.bptc.ctex", "res://.godot/imported/worn_n.png-05f52e58a732fe665bc6e7fe02aaf200.astc.ctex"]
 
 [params]
 

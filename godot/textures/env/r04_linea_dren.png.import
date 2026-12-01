@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbkjx06xe0vhh"
 path.s3tc="res://.godot/imported/r04_linea_dren.png-fbce292361fbba43cc2f22c3e016b7fd.s3tc.ctex"
+path.etc2="res://.godot/imported/r04_linea_dren.png-fbce292361fbba43cc2f22c3e016b7fd.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://textures/env/r04_linea_dren.png"
-dest_files=["res://.godot/imported/r04_linea_dren.png-fbce292361fbba43cc2f22c3e016b7fd.s3tc.ctex"]
+dest_files=["res://.godot/imported/r04_linea_dren.png-fbce292361fbba43cc2f22c3e016b7fd.s3tc.ctex", "res://.godot/imported/r04_linea_dren.png-fbce292361fbba43cc2f22c3e016b7fd.etc2.ctex"]
 
 [params]
 
