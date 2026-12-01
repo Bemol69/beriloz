@@ -1,0 +1,66 @@
+- beriloz (Node3D)
+  - Beriloz_Rig (Node3D)
+    - Skeleton3D (Skeleton3D)
+      - Beriloz (MeshInstance3D)
+  - AnimationPlayer (AnimationPlayer)
+
+ANIMACIONES (AnimationPlayer 'AnimationPlayer'):
+  Attack: duracion=1.500 s, pistas=41, tipos={ 1: 1, 2: 40 }, loop=0
+  Crawl: duracion=2.000 s, pistas=41, tipos={ 1: 1, 2: 40 }, loop=0
+  Idle: duracion=2.500 s, pistas=41, tipos={ 1: 1, 2: 40 }, loop=0
+  Levitate: duracion=2.500 s, pistas=41, tipos={ 1: 1, 2: 40 }, loop=0
+  LevitateForward: duracion=1.667 s, pistas=41, tipos={ 1: 1, 2: 40 }, loop=0
+  Run: duracion=0.833 s, pistas=41, tipos={ 1: 1, 2: 40 }, loop=0
+  Walk: duracion=1.333 s, pistas=41, tipos={ 1: 1, 2: 40 }, loop=0
+
+SKELETON3D 'Skeleton3D': 41 huesos
+  0 Root (padre -1)
+  1 Hips (padre 0)
+  2 Spine (padre 1)
+  3 Chest (padre 2)
+  4 Neck (padre 3)
+  5 Head (padre 4)
+  6 HairBack (padre 5)
+  7 HairSide.R (padre 5)
+  8 HairSide.L (padre 5)
+  9 UpperArm.R (padre 3)
+  10 ForeArm.R (padre 9)
+  11 Hand.R (padre 10)
+  12 Claws.R (padre 11)
+  13 Wing1.R (padre 3)
+  14 Wing2.R (padre 13)
+  15 Wing3.R (padre 14)
+  16 Wing4.R (padre 15)
+  17 Spider1.R (padre 3)
+  18 Spider2.R (padre 17)
+  19 Spider3.R (padre 18)
+  20 Spider4.R (padre 19)
+  21 UpperArm.L (padre 3)
+  22 ForeArm.L (padre 21)
+  23 Hand.L (padre 22)
+  24 Claws.L (padre 23)
+  25 Wing1.L (padre 3)
+  26 Wing2.L (padre 25)
+  27 Wing3.L (padre 26)
+  28 Wing4.L (padre 27)
+  29 Spider1.L (padre 3)
+  30 Spider2.L (padre 29)
+  31 Spider3.L (padre 30)
+  32 Spider4.L (padre 31)
+  33 Thigh.R (padre 1)
+  34 Shin.R (padre 33)
+  35 Foot.R (padre 34)
+  36 HipTusk.R (padre 1)
+  37 Thigh.L (padre 1)
+  38 Shin.L (padre 37)
+  39 Foot.L (padre 38)
+  40 HipTusk.L (padre 1)
+
+MESH 'Beriloz': superficies=7, skin=true
+  sup 0: material=Beriloz_Bone vertices=20321 indices=95436
+  sup 1: material=Beriloz_Carapace vertices=12547 indices=59736
+  sup 2: material=Beriloz_Flesh vertices=1524 indices=6912
+  sup 3: material=Beriloz_Feather vertices=1890 indices=6048
+  sup 4: material=Beriloz_Eye vertices=154 indices=720
+  sup 5: material=Beriloz_Hair vertices=24362 indices=128640
+  sup 6: material=Beriloz_Mask vertices=8419 indices=43728

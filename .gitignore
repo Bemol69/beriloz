@@ -4,25 +4,6 @@ godot/.godot/
 *.blend1
 __pycache__/
 
-# Respaldos, exportaciones y entregas pesadas
-respaldos/
+# Ejecutables: superan el limite de 100 MB de GitHub; se publican como .zip en los Releases del repo
 export/
 Exportado/
-BERILOZ_RECONSTRUCCION_3D/
-*.zip
-*.mp4
-BERILOZ_Revision0*_Entrega.pdf
-BERILOZ_Revision04_Matriz_Guion.pdf
-BERILOZ_Informe_Rediseno.pdf
-BERILOZ_Galeria_Estado_Actual.pdf
-BERILOZ_Zonas_Objetos_Mecanicas.pdf
-Resumen_Proyecto_Beriloz.pdf
-
-# Bundles originales de recursos (ya convertidos dentro de godot/)
-RECURSOS/human_base_meshes/*.blend
-
-# Capturas de pruebas: solo se versionan los planos y la obra de la zona 1
-renders/*
-!renders/planos/
-!renders/construccion/
-renders/construccion/antes/

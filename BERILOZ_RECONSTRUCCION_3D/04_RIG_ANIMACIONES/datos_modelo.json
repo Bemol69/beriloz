@@ -1,0 +1,1332 @@
+{
+ "blender": "4.5.10 LTS",
+ "archivo": "C:\\Users\\TOKYOT~1\\AppData\\Local\\Temp\\claude\\2bf9e7c351f7ee4b\\e06b44f6-935e-46fc-9598-f18c79bb3cef\\scratchpad\\blendcopia\\analisis.blend",
+ "escena": "Scene",
+ "fps": 24,
+ "objetos": [
+  {
+   "nombre": "Beriloz",
+   "tipo": "MESH",
+   "padre": "Beriloz_Rig",
+   "parent_type": "OBJECT",
+   "parent_bone": null,
+   "modificadores": [
+    [
+     "Armature",
+     "ARMATURE"
+    ]
+   ],
+   "visible_render": true,
+   "dimensiones_m": [
+    2.014,
+    0.387,
+    2.974
+   ],
+   "malla": "Beriloz_Mesh",
+   "vertices": 58489,
+   "caras": 58228,
+   "triangulos": 113740,
+   "materiales": [
+    "Beriloz_Bone",
+    "Beriloz_Carapace",
+    "Beriloz_Flesh",
+    "Beriloz_Feather",
+    "Beriloz_Eye",
+    "Beriloz_Hair",
+    "Beriloz_Mask"
+   ],
+   "grupos_vertices": 41,
+   "color_atributos": [
+    "Col"
+   ],
+   "uv": [
+    "UVMap"
+   ],
+   "piezas_conexas": 377,
+   "influencias_max_por_vertice": 3,
+   "influencias_promedio": 1.34,
+   "vertices_por_hueso": {
+    "Head": 32578,
+    "Chest": 7125,
+    "Hips": 5503,
+    "ForeArm.L": 2449,
+    "Thigh.R": 2375,
+    "Thigh.L": 2362,
+    "ForeArm.R": 2124,
+    "Shin.L": 1994,
+    "Shin.R": 1964,
+    "HairBack": 1746,
+    "Spine": 1672,
+    "UpperArm.L": 1192,
+    "UpperArm.R": 1188,
+    "HairSide.R": 1117,
+    "HairSide.L": 1117,
+    "Hand.R": 1016,
+    "Hand.L": 1011,
+    "Foot.R": 958,
+    "Foot.L": 958,
+    "Claws.R": 810,
+    "Claws.L": 810,
+    "Wing3.R": 594,
+    "Wing3.L": 594,
+    "Wing2.R": 454,
+    "Wing2.L": 454,
+    "Wing4.R": 399,
+    "Wing4.L": 399,
+    "Wing1.R": 351,
+    "Wing1.L": 351,
+    "HipTusk.R": 344,
+    "HipTusk.L": 344,
+    "Spider4.R": 332,
+    "Spider4.L": 332,
+    "Neck": 216,
+    "Spider1.R": 148,
+    "Spider2.R": 148,
+    "Spider3.R": 148,
+    "Spider1.L": 148,
+    "Spider2.L": 148,
+    "Spider3.L": 148
+   }
+  },
+  {
+   "nombre": "Beriloz_Rig",
+   "tipo": "ARMATURE",
+   "padre": null,
+   "parent_type": "OBJECT",
+   "parent_bone": null,
+   "modificadores": [],
+   "visible_render": true,
+   "dimensiones_m": [
+    1.944,
+    0.45,
+    2.943
+   ]
+  },
+  {
+   "nombre": "Cam",
+   "tipo": "CAMERA",
+   "padre": null,
+   "parent_type": "OBJECT",
+   "parent_bone": null,
+   "modificadores": [],
+   "visible_render": true,
+   "dimensiones_m": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "nombre": "Sun",
+   "tipo": "LIGHT",
+   "padre": null,
+   "parent_type": "OBJECT",
+   "parent_bone": null,
+   "modificadores": [],
+   "visible_render": true,
+   "dimensiones_m": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "materiales": [
+  {
+   "nombre": "Beriloz_Bone",
+   "usuarios": 1,
+   "texturas": [
+    "bone_albedo.png",
+    "bone_normal.png"
+   ],
+   "blend": "HASHED",
+   "doble_cara": false
+  },
+  {
+   "nombre": "Beriloz_Carapace",
+   "usuarios": 1,
+   "texturas": [
+    "fiber_albedo.png",
+    "fiber_normal.png"
+   ],
+   "blend": "HASHED",
+   "doble_cara": false
+  },
+  {
+   "nombre": "Beriloz_Eye",
+   "usuarios": 1,
+   "texturas": [],
+   "blend": "HASHED",
+   "doble_cara": false
+  },
+  {
+   "nombre": "Beriloz_Feather",
+   "usuarios": 1,
+   "texturas": [
+    "feather_albedo.png",
+    "feather_normal.png"
+   ],
+   "blend": "HASHED",
+   "doble_cara": true
+  },
+  {
+   "nombre": "Beriloz_Flesh",
+   "usuarios": 1,
+   "texturas": [
+    "fiber_albedo.png",
+    "fiber_normal.png"
+   ],
+   "blend": "HASHED",
+   "doble_cara": false
+  },
+  {
+   "nombre": "Beriloz_Hair",
+   "usuarios": 1,
+   "texturas": [
+    "fiber_albedo.png",
+    "fiber_normal.png"
+   ],
+   "blend": "HASHED",
+   "doble_cara": true
+  },
+  {
+   "nombre": "Beriloz_Mask",
+   "usuarios": 1,
+   "texturas": [
+    "bone_albedo.png",
+    "bone_normal.png"
+   ],
+   "blend": "HASHED",
+   "doble_cara": false
+  }
+ ],
+ "imagenes": [
+  {
+   "nombre": "bone_albedo.png",
+   "ruta": "//..\\textures\\bone_albedo.png",
+   "tam": [
+    0,
+    0
+   ],
+   "empaquetada": false
+  },
+  {
+   "nombre": "bone_normal.png",
+   "ruta": "//..\\textures\\bone_normal.png",
+   "tam": [
+    0,
+    0
+   ],
+   "empaquetada": false
+  },
+  {
+   "nombre": "feather_albedo.png",
+   "ruta": "//..\\textures\\feather_albedo.png",
+   "tam": [
+    0,
+    0
+   ],
+   "empaquetada": false
+  },
+  {
+   "nombre": "feather_normal.png",
+   "ruta": "//..\\textures\\feather_normal.png",
+   "tam": [
+    0,
+    0
+   ],
+   "empaquetada": false
+  },
+  {
+   "nombre": "fiber_albedo.png",
+   "ruta": "//..\\textures\\fiber_albedo.png",
+   "tam": [
+    0,
+    0
+   ],
+   "empaquetada": false
+  },
+  {
+   "nombre": "fiber_normal.png",
+   "ruta": "//..\\textures\\fiber_normal.png",
+   "tam": [
+    0,
+    0
+   ],
+   "empaquetada": false
+  }
+ ],
+ "acciones": [
+  {
+   "nombre": "Attack",
+   "rango": [
+    0.0,
+    36.0
+   ],
+   "curvas": 167,
+   "huesos_animados": [
+    "Chest",
+    "Claws.L",
+    "Claws.R",
+    "Foot.L",
+    "Foot.R",
+    "ForeArm.L",
+    "ForeArm.R",
+    "HairBack",
+    "HairSide.L",
+    "HairSide.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "HipTusk.L",
+    "HipTusk.R",
+    "Hips",
+    "Neck",
+    "Root",
+    "Shin.L",
+    "Shin.R",
+    "Spider1.L",
+    "Spider1.R",
+    "Spider2.L",
+    "Spider2.R",
+    "Spider3.L",
+    "Spider3.R",
+    "Spider4.L",
+    "Spider4.R",
+    "Spine",
+    "Thigh.L",
+    "Thigh.R",
+    "UpperArm.L",
+    "UpperArm.R",
+    "Wing1.L",
+    "Wing1.R",
+    "Wing2.L",
+    "Wing2.R",
+    "Wing3.L",
+    "Wing3.R",
+    "Wing4.L",
+    "Wing4.R"
+   ],
+   "usuarios": 2,
+   "fake_user": true
+  },
+  {
+   "nombre": "Crawl",
+   "rango": [
+    0.0,
+    48.0
+   ],
+   "curvas": 167,
+   "huesos_animados": [
+    "Chest",
+    "Claws.L",
+    "Claws.R",
+    "Foot.L",
+    "Foot.R",
+    "ForeArm.L",
+    "ForeArm.R",
+    "HairBack",
+    "HairSide.L",
+    "HairSide.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "HipTusk.L",
+    "HipTusk.R",
+    "Hips",
+    "Neck",
+    "Root",
+    "Shin.L",
+    "Shin.R",
+    "Spider1.L",
+    "Spider1.R",
+    "Spider2.L",
+    "Spider2.R",
+    "Spider3.L",
+    "Spider3.R",
+    "Spider4.L",
+    "Spider4.R",
+    "Spine",
+    "Thigh.L",
+    "Thigh.R",
+    "UpperArm.L",
+    "UpperArm.R",
+    "Wing1.L",
+    "Wing1.R",
+    "Wing2.L",
+    "Wing2.R",
+    "Wing3.L",
+    "Wing3.R",
+    "Wing4.L",
+    "Wing4.R"
+   ],
+   "usuarios": 2,
+   "fake_user": true
+  },
+  {
+   "nombre": "Idle",
+   "rango": [
+    0.0,
+    60.0
+   ],
+   "curvas": 167,
+   "huesos_animados": [
+    "Chest",
+    "Claws.L",
+    "Claws.R",
+    "Foot.L",
+    "Foot.R",
+    "ForeArm.L",
+    "ForeArm.R",
+    "HairBack",
+    "HairSide.L",
+    "HairSide.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "HipTusk.L",
+    "HipTusk.R",
+    "Hips",
+    "Neck",
+    "Root",
+    "Shin.L",
+    "Shin.R",
+    "Spider1.L",
+    "Spider1.R",
+    "Spider2.L",
+    "Spider2.R",
+    "Spider3.L",
+    "Spider3.R",
+    "Spider4.L",
+    "Spider4.R",
+    "Spine",
+    "Thigh.L",
+    "Thigh.R",
+    "UpperArm.L",
+    "UpperArm.R",
+    "Wing1.L",
+    "Wing1.R",
+    "Wing2.L",
+    "Wing2.R",
+    "Wing3.L",
+    "Wing3.R",
+    "Wing4.L",
+    "Wing4.R"
+   ],
+   "usuarios": 3,
+   "fake_user": true
+  },
+  {
+   "nombre": "Levitate",
+   "rango": [
+    0.0,
+    60.0
+   ],
+   "curvas": 167,
+   "huesos_animados": [
+    "Chest",
+    "Claws.L",
+    "Claws.R",
+    "Foot.L",
+    "Foot.R",
+    "ForeArm.L",
+    "ForeArm.R",
+    "HairBack",
+    "HairSide.L",
+    "HairSide.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "HipTusk.L",
+    "HipTusk.R",
+    "Hips",
+    "Neck",
+    "Root",
+    "Shin.L",
+    "Shin.R",
+    "Spider1.L",
+    "Spider1.R",
+    "Spider2.L",
+    "Spider2.R",
+    "Spider3.L",
+    "Spider3.R",
+    "Spider4.L",
+    "Spider4.R",
+    "Spine",
+    "Thigh.L",
+    "Thigh.R",
+    "UpperArm.L",
+    "UpperArm.R",
+    "Wing1.L",
+    "Wing1.R",
+    "Wing2.L",
+    "Wing2.R",
+    "Wing3.L",
+    "Wing3.R",
+    "Wing4.L",
+    "Wing4.R"
+   ],
+   "usuarios": 2,
+   "fake_user": true
+  },
+  {
+   "nombre": "LevitateForward",
+   "rango": [
+    0.0,
+    40.0
+   ],
+   "curvas": 167,
+   "huesos_animados": [
+    "Chest",
+    "Claws.L",
+    "Claws.R",
+    "Foot.L",
+    "Foot.R",
+    "ForeArm.L",
+    "ForeArm.R",
+    "HairBack",
+    "HairSide.L",
+    "HairSide.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "HipTusk.L",
+    "HipTusk.R",
+    "Hips",
+    "Neck",
+    "Root",
+    "Shin.L",
+    "Shin.R",
+    "Spider1.L",
+    "Spider1.R",
+    "Spider2.L",
+    "Spider2.R",
+    "Spider3.L",
+    "Spider3.R",
+    "Spider4.L",
+    "Spider4.R",
+    "Spine",
+    "Thigh.L",
+    "Thigh.R",
+    "UpperArm.L",
+    "UpperArm.R",
+    "Wing1.L",
+    "Wing1.R",
+    "Wing2.L",
+    "Wing2.R",
+    "Wing3.L",
+    "Wing3.R",
+    "Wing4.L",
+    "Wing4.R"
+   ],
+   "usuarios": 2,
+   "fake_user": true
+  },
+  {
+   "nombre": "Run",
+   "rango": [
+    0.0,
+    20.0
+   ],
+   "curvas": 167,
+   "huesos_animados": [
+    "Chest",
+    "Claws.L",
+    "Claws.R",
+    "Foot.L",
+    "Foot.R",
+    "ForeArm.L",
+    "ForeArm.R",
+    "HairBack",
+    "HairSide.L",
+    "HairSide.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "HipTusk.L",
+    "HipTusk.R",
+    "Hips",
+    "Neck",
+    "Root",
+    "Shin.L",
+    "Shin.R",
+    "Spider1.L",
+    "Spider1.R",
+    "Spider2.L",
+    "Spider2.R",
+    "Spider3.L",
+    "Spider3.R",
+    "Spider4.L",
+    "Spider4.R",
+    "Spine",
+    "Thigh.L",
+    "Thigh.R",
+    "UpperArm.L",
+    "UpperArm.R",
+    "Wing1.L",
+    "Wing1.R",
+    "Wing2.L",
+    "Wing2.R",
+    "Wing3.L",
+    "Wing3.R",
+    "Wing4.L",
+    "Wing4.R"
+   ],
+   "usuarios": 2,
+   "fake_user": true
+  },
+  {
+   "nombre": "Walk",
+   "rango": [
+    0.0,
+    32.0
+   ],
+   "curvas": 167,
+   "huesos_animados": [
+    "Chest",
+    "Claws.L",
+    "Claws.R",
+    "Foot.L",
+    "Foot.R",
+    "ForeArm.L",
+    "ForeArm.R",
+    "HairBack",
+    "HairSide.L",
+    "HairSide.R",
+    "Hand.L",
+    "Hand.R",
+    "Head",
+    "HipTusk.L",
+    "HipTusk.R",
+    "Hips",
+    "Neck",
+    "Root",
+    "Shin.L",
+    "Shin.R",
+    "Spider1.L",
+    "Spider1.R",
+    "Spider2.L",
+    "Spider2.R",
+    "Spider3.L",
+    "Spider3.R",
+    "Spider4.L",
+    "Spider4.R",
+    "Spine",
+    "Thigh.L",
+    "Thigh.R",
+    "UpperArm.L",
+    "UpperArm.R",
+    "Wing1.L",
+    "Wing1.R",
+    "Wing2.L",
+    "Wing2.R",
+    "Wing3.L",
+    "Wing3.R",
+    "Wing4.L",
+    "Wing4.R"
+   ],
+   "usuarios": 2,
+   "fake_user": true
+  }
+ ],
+ "huesos": [
+  {
+   "nombre": "Root",
+   "padre": null,
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cola": [
+    0.0,
+    0.3,
+    0.0
+   ],
+   "largo": 0.3
+  },
+  {
+   "nombre": "Hips",
+   "padre": "Root",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.0,
+    0.0,
+    1.4
+   ],
+   "cola": [
+    0.0,
+    0.0,
+    1.57
+   ],
+   "largo": 0.17
+  },
+  {
+   "nombre": "Spine",
+   "padre": "Hips",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.0,
+    0.0,
+    1.57
+   ],
+   "cola": [
+    0.0,
+    0.0,
+    1.88
+   ],
+   "largo": 0.31
+  },
+  {
+   "nombre": "Chest",
+   "padre": "Spine",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.0,
+    0.0,
+    1.88
+   ],
+   "cola": [
+    0.0,
+    0.0,
+    2.32
+   ],
+   "largo": 0.44
+  },
+  {
+   "nombre": "Neck",
+   "padre": "Chest",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.0,
+    0.0,
+    2.32
+   ],
+   "cola": [
+    0.0,
+    0.0,
+    2.43
+   ],
+   "largo": 0.11
+  },
+  {
+   "nombre": "Head",
+   "padre": "Neck",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.0,
+    0.0,
+    2.43
+   ],
+   "cola": [
+    0.0,
+    0.0,
+    2.7
+   ],
+   "largo": 0.27
+  },
+  {
+   "nombre": "HairBack",
+   "padre": "Head",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.0,
+    0.11,
+    2.4
+   ],
+   "cola": [
+    0.0,
+    0.13,
+    1.76
+   ],
+   "largo": 0.64
+  },
+  {
+   "nombre": "HairSide.R",
+   "padre": "Head",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    -0.124,
+    -0.02,
+    2.4
+   ],
+   "cola": [
+    -0.16,
+    -0.04,
+    1.8
+   ],
+   "largo": 0.601
+  },
+  {
+   "nombre": "HairSide.L",
+   "padre": "Head",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.124,
+    -0.02,
+    2.4
+   ],
+   "cola": [
+    0.16,
+    -0.04,
+    1.8
+   ],
+   "largo": 0.601
+  },
+  {
+   "nombre": "UpperArm.R",
+   "padre": "Chest",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    -0.268,
+    0.0,
+    2.304
+   ],
+   "cola": [
+    -0.414,
+    0.0,
+    1.8
+   ],
+   "largo": 0.525
+  },
+  {
+   "nombre": "ForeArm.R",
+   "padre": "UpperArm.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.414,
+    0.0,
+    1.8
+   ],
+   "cola": [
+    -0.454,
+    0.0,
+    1.42
+   ],
+   "largo": 0.382
+  },
+  {
+   "nombre": "Hand.R",
+   "padre": "ForeArm.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.454,
+    0.0,
+    1.42
+   ],
+   "cola": [
+    -0.464,
+    0.0,
+    1.324
+   ],
+   "largo": 0.097
+  },
+  {
+   "nombre": "Claws.R",
+   "padre": "Hand.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.464,
+    0.0,
+    1.324
+   ],
+   "cola": [
+    -0.48,
+    0.0,
+    1.07
+   ],
+   "largo": 0.255
+  },
+  {
+   "nombre": "Wing1.R",
+   "padre": "Chest",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    -0.144,
+    0.1,
+    2.32
+   ],
+   "cola": [
+    -0.364,
+    0.16,
+    2.47
+   ],
+   "largo": 0.273
+  },
+  {
+   "nombre": "Wing2.R",
+   "padre": "Wing1.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.364,
+    0.16,
+    2.47
+   ],
+   "cola": [
+    -0.548,
+    0.18,
+    2.696
+   ],
+   "largo": 0.292
+  },
+  {
+   "nombre": "Wing3.R",
+   "padre": "Wing2.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.548,
+    0.18,
+    2.696
+   ],
+   "cola": [
+    -0.874,
+    0.18,
+    2.24
+   ],
+   "largo": 0.561
+  },
+  {
+   "nombre": "Wing4.R",
+   "padre": "Wing3.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.874,
+    0.18,
+    2.24
+   ],
+   "cola": [
+    -0.98,
+    0.18,
+    1.85
+   ],
+   "largo": 0.404
+  },
+  {
+   "nombre": "Spider1.R",
+   "padre": "Chest",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    -0.164,
+    0.1,
+    2.34
+   ],
+   "cola": [
+    -0.32,
+    0.13,
+    2.364
+   ],
+   "largo": 0.161
+  },
+  {
+   "nombre": "Spider2.R",
+   "padre": "Spider1.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.32,
+    0.13,
+    2.364
+   ],
+   "cola": [
+    -0.424,
+    0.15,
+    2.68
+   ],
+   "largo": 0.333
+  },
+  {
+   "nombre": "Spider3.R",
+   "padre": "Spider2.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.424,
+    0.15,
+    2.68
+   ],
+   "cola": [
+    -0.268,
+    0.13,
+    2.95
+   ],
+   "largo": 0.312
+  },
+  {
+   "nombre": "Spider4.R",
+   "padre": "Spider3.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.268,
+    0.13,
+    2.95
+   ],
+   "cola": [
+    -0.064,
+    0.04,
+    2.7
+   ],
+   "largo": 0.335
+  },
+  {
+   "nombre": "UpperArm.L",
+   "padre": "Chest",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.268,
+    0.0,
+    2.304
+   ],
+   "cola": [
+    0.414,
+    0.0,
+    1.8
+   ],
+   "largo": 0.525
+  },
+  {
+   "nombre": "ForeArm.L",
+   "padre": "UpperArm.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.414,
+    0.0,
+    1.8
+   ],
+   "cola": [
+    0.454,
+    0.0,
+    1.42
+   ],
+   "largo": 0.382
+  },
+  {
+   "nombre": "Hand.L",
+   "padre": "ForeArm.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.454,
+    0.0,
+    1.42
+   ],
+   "cola": [
+    0.464,
+    0.0,
+    1.324
+   ],
+   "largo": 0.097
+  },
+  {
+   "nombre": "Claws.L",
+   "padre": "Hand.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.464,
+    0.0,
+    1.324
+   ],
+   "cola": [
+    0.48,
+    0.0,
+    1.07
+   ],
+   "largo": 0.255
+  },
+  {
+   "nombre": "Wing1.L",
+   "padre": "Chest",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.144,
+    0.1,
+    2.32
+   ],
+   "cola": [
+    0.364,
+    0.16,
+    2.47
+   ],
+   "largo": 0.273
+  },
+  {
+   "nombre": "Wing2.L",
+   "padre": "Wing1.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.364,
+    0.16,
+    2.47
+   ],
+   "cola": [
+    0.548,
+    0.18,
+    2.696
+   ],
+   "largo": 0.292
+  },
+  {
+   "nombre": "Wing3.L",
+   "padre": "Wing2.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.548,
+    0.18,
+    2.696
+   ],
+   "cola": [
+    0.874,
+    0.18,
+    2.24
+   ],
+   "largo": 0.561
+  },
+  {
+   "nombre": "Wing4.L",
+   "padre": "Wing3.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.874,
+    0.18,
+    2.24
+   ],
+   "cola": [
+    0.98,
+    0.18,
+    1.85
+   ],
+   "largo": 0.404
+  },
+  {
+   "nombre": "Spider1.L",
+   "padre": "Chest",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.164,
+    0.1,
+    2.34
+   ],
+   "cola": [
+    0.32,
+    0.13,
+    2.364
+   ],
+   "largo": 0.161
+  },
+  {
+   "nombre": "Spider2.L",
+   "padre": "Spider1.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.32,
+    0.13,
+    2.364
+   ],
+   "cola": [
+    0.424,
+    0.15,
+    2.68
+   ],
+   "largo": 0.333
+  },
+  {
+   "nombre": "Spider3.L",
+   "padre": "Spider2.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.424,
+    0.15,
+    2.68
+   ],
+   "cola": [
+    0.268,
+    0.13,
+    2.95
+   ],
+   "largo": 0.312
+  },
+  {
+   "nombre": "Spider4.L",
+   "padre": "Spider3.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.268,
+    0.13,
+    2.95
+   ],
+   "cola": [
+    0.064,
+    0.04,
+    2.7
+   ],
+   "largo": 0.335
+  },
+  {
+   "nombre": "Thigh.R",
+   "padre": "Hips",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    -0.124,
+    0.0,
+    1.33
+   ],
+   "cola": [
+    -0.116,
+    0.0,
+    0.824
+   ],
+   "largo": 0.506
+  },
+  {
+   "nombre": "Shin.R",
+   "padre": "Thigh.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.116,
+    0.0,
+    0.824
+   ],
+   "cola": [
+    -0.112,
+    0.0,
+    0.216
+   ],
+   "largo": 0.608
+  },
+  {
+   "nombre": "Foot.R",
+   "padre": "Shin.R",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    -0.112,
+    0.0,
+    0.216
+   ],
+   "cola": [
+    -0.132,
+    -0.15,
+    0.008
+   ],
+   "largo": 0.257
+  },
+  {
+   "nombre": "HipTusk.R",
+   "padre": "Hips",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    -0.234,
+    0.02,
+    1.32
+   ],
+   "cola": [
+    -0.324,
+    0.03,
+    0.88
+   ],
+   "largo": 0.449
+  },
+  {
+   "nombre": "Thigh.L",
+   "padre": "Hips",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.124,
+    0.0,
+    1.33
+   ],
+   "cola": [
+    0.116,
+    0.0,
+    0.824
+   ],
+   "largo": 0.506
+  },
+  {
+   "nombre": "Shin.L",
+   "padre": "Thigh.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.116,
+    0.0,
+    0.824
+   ],
+   "cola": [
+    0.112,
+    0.0,
+    0.216
+   ],
+   "largo": 0.608
+  },
+  {
+   "nombre": "Foot.L",
+   "padre": "Shin.L",
+   "deforma": true,
+   "conectado": true,
+   "cabeza": [
+    0.112,
+    0.0,
+    0.216
+   ],
+   "cola": [
+    0.132,
+    -0.15,
+    0.008
+   ],
+   "largo": 0.257
+  },
+  {
+   "nombre": "HipTusk.L",
+   "padre": "Hips",
+   "deforma": true,
+   "conectado": false,
+   "cabeza": [
+    0.234,
+    0.02,
+    1.32
+   ],
+   "cola": [
+    0.324,
+    0.03,
+    0.88
+   ],
+   "largo": 0.449
+  }
+ ],
+ "restricciones_pose": {}
+}
