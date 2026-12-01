@@ -44,6 +44,20 @@ con el Quest 3.
 - Tutoriales, avisos, objetivos, fichas de objetos, terminal, escondite y pantallas de muerte dicen los botones del
   mando (`ui.vt()`, tabla `VR_TXT` en `ui.gd`; las voces grabadas siguen usando el texto original como clave).
 
+## Tutorial VR (`godot/game/vr_tutorial.gd`, 01-12)
+
+- Tarjeta de vidrio oscuro flotando bajo la mirada (72 cm a 1 m, sigue la cabeza con calma), con los mandos Touch Plus
+  dibujados y el botón que toca encendido en rojo berilo, texto que se escribe solo y una barra que se llena mientras
+  uno hace el gesto de verdad. Al cumplirlo: campanita, LISTO con check y se va.
+- Sonidos ASMR sintetizados (`sfx.gd`: `tut_in` soplo + campanita de cristal con eco, `tut_ok` dos notas, `tut_tick`
+  roce de papel en la barra) y vibración suave en los dos mandos.
+- Bienvenida (6 pasos): BIENVENIDO (detectamos Meta Quest 3, A para comenzar), caminar 2 m, girar 2 veces, correr,
+  apuntar el rayo, pausa. En su momento: agarrar (mano sobre algo), mochila, lámpara, agáchate (andamio, gstep 6,
+  se cumple agachándose de verdad), picota (primer golpe), GPS (acercarlo), escondite.
+- Espera a que terminen diálogos y menús. Cada tarjeta tiene un máximo de segundos para no trabar a nadie.
+- Lo aprendido se guarda en `user://vr_tutorial.cfg` (solo con casco). Prueba: `-- --autotest --vr --vrtuto`
+  → 10/10 tarjetas, capturas `renders/juego_vr_tuto_*.png` y `juego_vr_tuto_tarjeta_*.png`. El escondite no tiene prueba.
+
 ## Rendimiento en el Quest (`vr.gd`, `_optimize` y `_update_lights`)
 
 - Apagados en VR: SSIL, SSR, SSAO, SDFGI, glow, niebla volumétrica (pasa a niebla exponencial oscura que sigue la

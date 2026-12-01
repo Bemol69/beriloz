@@ -64,6 +64,7 @@ var last_ui := "?"
 var focus_src := ""                      # "mano" si lo enfocado esta al alcance del guante, "rayo" si no
 var e_down := false
 var hmd_paused := false
+var tut                                  # tutorial del Quest (vr_tutorial.gd)
 var review_cam: Camera3D = null          # solo pruebas: camara que mira las manos de cerca
 var carried: Array = []                  # [copia, mano, edad]
 var run_on := false                      # correr: clic del stick izquierdo lo prende, soltar el stick lo apaga
@@ -103,6 +104,11 @@ func setup(w) -> void:
 	_build_fade()
 	_patch_world()
 	_optimize()
+	tut = load("res://game/vr_tutorial.gd").new()
+	add_child(tut)
+	tut.setup(self)
+	if "--autotest" in world.args and not "--vrtuto" in world.args:
+		tut.enabled = false                # las otras pruebas no esperan tarjetas
 	print("VR listo: casco=%s fisica=%d Hz" % [live, Engine.physics_ticks_per_second])
 
 
@@ -973,8 +979,150 @@ func run_hands_test() -> void:
 	print("VR MANOS listo")
 
 
+## Tutorial VR de punta a punta (-- --autotest --vr --vrtuto): cada tarjeta aparece y se completa haciendo
+## lo que pide, con capturas.
+func run_tut_test() -> void:
+	var w = world
+	tut.reset()
+	w._start_play()
+	var cor = w.level.base.corridor
+	player.global_position = cor.START
+	player.yaw = PI
+	var shots := {}
+	var seen := {}
+	var guard := 0.0
+	# a lo largo de la prueba se va fotografiando cada tarjeta a medio camino
+	var watch := func() -> void:
+		pass
+	await w._wait(1.5)
+	await _tut_shot("bienvenida")
+	await w._wait(1.0)
+	await _press("r_ax_button")
+	await _tut_wait_done("bienvenida", 3.0)
+	await _tut_wait_cur("caminar", 3.0)
+	await w._wait(0.8)
+	sim["l_stick"] = Vector2(0, 1)
+	await w._wait(0.5)
+	await _tut_shot("caminar")
+	await w._wait(1.2)
+	sim["l_stick"] = Vector2.ZERO
+	await _tut_wait_done("caminar", 3.0)
+	await _tut_wait_cur("girar", 3.0)
+	await w._wait(0.8)
+	await _tut_shot("girar")
+	for i in 2:
+		sim["r_stick"] = Vector2(1, 0)
+		await w._wait(0.15)
+		sim["r_stick"] = Vector2.ZERO
+		await w._wait(0.3)
+	await _tut_wait_done("girar", 3.0)
+	player.yaw = PI
+	player.global_position = Vector3(10.3, 0.1, -12.0)     # tramo largo y libre del pasillo
+	await _tut_wait_cur("correr", 3.0)
+	await w._wait(0.8)
+	sim["l_stick"] = Vector2(0, 1)
+	await w._wait(0.3)
+	await _press("l_primary_click")
+	await _tut_shot("correr")
+	await w._wait(1.3)
+	sim["l_stick"] = Vector2.ZERO
+	await _tut_wait_done("correr", 3.0)
+	# apuntar: frente al panel de clave
+	player.global_position = Vector3(9.7, 0.1, -44.3)
+	player.yaw = PI - 0.51
+	await _tut_wait_cur("apuntar", 3.0)
+	await w._wait(0.8)
+	await _tut_shot("apuntar")
+	var kp: Node3D = null
+	for n in w.level.base.find_children("*", "StaticBody3D", true, false):
+		if n.has_meta("inter") and String(n.get_meta("inter").get("kind", "")) == "keypad":
+			kp = n
+	if kp != null:
+		_aim_at((kp.get_child(0) as Node3D).global_position)
+	await _tut_wait_done("apuntar", 4.0)
+	aim_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8.0)), Vector3(0.2, 1.1, -0.38))
+	await _tut_wait_cur("pausa", 3.0)
+	await w._wait(1.5)
+	await _tut_shot("pausa")
+	await _press("r_ax_button")
+	await _tut_wait_done("pausa", 3.0)
+	# agacharse: el andamio del pasillo (gstep 6)
+	w.gstep = 6
+	await _tut_wait_cur("agacharse", 4.0)
+	await w._wait(1.0)
+	cam.position = Vector3(0, 1.0, 0)
+	await w._wait(0.25)
+	await _tut_shot("agacharse")
+	await _tut_wait_done("agacharse", 3.0)
+	cam.position = Vector3(0, 1.62, 0)
+	w.gstep = 7
+	# lampara (casco puesto)
+	w.has_helmet = true
+	await _tut_wait_cur("lampara", 4.0)
+	await w._wait(0.9)
+	await _tut_shot("lampara")
+	if not player.lamp.visible:
+		await _press("l_ax_button")
+	await _tut_wait_done("lampara", 3.0)
+	# picota: golpe con el brazo
+	w.has_pick = true
+	w.pickaxe = load("res://game/pickaxe.gd").new()
+	w.pickaxe.setup(w, player.cam)
+	w.pickaxe.toggle()
+	await _tut_wait_cur("picota", 4.0)
+	await w._wait(1.0)
+	await _tut_shot("picota")
+	w.pickaxe.hit_cd = 0.3               # (el golpe fisico ya lo prueba --vr)
+	await _tut_wait_done("picota", 3.0)
+	# GPS: acercarlo a la cara
+	w.has_gps = true
+	await _press("l_trigger_click")
+	await _tut_wait_cur("gps", 4.0)
+	ctl_l.position = Vector3(-0.1, 1.15, -0.45)
+	await w._wait(1.0)
+	await _tut_shot("gps")
+	ctl_l.position = Vector3(-0.03, 1.5, -0.2)
+	await _tut_wait_done("gps", 4.0)
+	print("VR TUTORIAL completados: %s" % [tut.done_log])
+	var want := ["bienvenida", "caminar", "girar", "correr", "apuntar", "pausa", "agacharse", "lampara", "picota", "gps"]
+	var miss := []
+	for k in want:
+		if not tut.done_log.has(k):
+			miss.append(k)
+	print("VR TUTORIAL RESULTADO: %s %s" % ["OK" if miss.is_empty() else "FALLA", miss])
+
+
+func _tut_wait_cur(id: String, secs: float) -> void:
+	var tt := 0.0
+	while tut.cur != id and tt < secs:
+		if world.ui_mode == "dialog":
+			await world._skip_dialog()     # el tutorial espera a que terminen los dialogos (como en el juego)
+		await get_tree().process_frame
+		tt += get_process_delta_time()
+	if tut.cur != id:
+		print("VR TUTORIAL   (ui=%s cola=%s cur=%s gap=%.2f ok=%.2f show=%.2f modo=%s)" % [world.ui_mode, tut.queue, tut.cur, tut.gap, tut.ok_t, tut.show_k, world.mode])
+	print("VR TUTORIAL tarjeta '%s' aparece=%s (t=%.1f s)" % [id, tut.cur == id, tt])
+
+
+func _tut_wait_done(id: String, secs: float) -> void:
+	var tt := 0.0
+	while not tut.done.has(id) and tt < secs:
+		await get_tree().process_frame
+		tt += get_process_delta_time()
+	print("VR TUTORIAL '%s' completado=%s" % [id, tut.done.has(id)])
+
+
+func _tut_shot(id: String) -> void:
+	await world._shot("vr_tuto_" + id)
+	# la tarjeta sola, a resolucion completa (para revisar el diseno)
+	tut.vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../renders/juego_vr_tuto_tarjeta_%s.png" % id))
+
+
 func run_test() -> void:
 	var w = world
+	if "--vrtuto" in w.args:
+		await run_tut_test()
+		return
 	if "--vrmanos" in w.args:
 		await run_hands_test()
 		return

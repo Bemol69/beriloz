@@ -217,3 +217,67 @@ static func hiss() -> AudioStreamWAV:
 		a[i] = a[i] * k + a[a.size() - fade + i] * (1.0 - k)
 	a.resize(a.size() - fade)
 	return wav(a, true)
+
+
+## (01-12) Tutorial VR: aparece la tarjeta. Sonido ASMR: un soplo de aire que crece y se va (ruido filtrado
+## muy suave) y una campanita de cristal con armonicos que se apaga lento, con un eco corto de sala.
+static func tut_in() -> AudioStreamWAV:
+	var a := _buf(1.6)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		# soplo: ruido rosado pasado por dos filtros, envolvente que sube 0,35 s y cae
+		var nz := rng.randf_range(-1.0, 1.0)
+		lp += (nz - lp) * 0.08
+		lp2 += (lp - lp2) * 0.12
+		var air := lp2 * 2.2 * smoothstep(0.0, 0.35, t) * exp(-maxf(0.0, t - 0.35) * 5.0)
+		# campanita: fundamental + parciales inarmonicos de vidrio, ataque suave de 6 ms
+		var bt := t - 0.18
+		var bell := 0.0
+		if bt > 0.0:
+			var at := minf(1.0, bt / 0.006)
+			bell = (sin(TAU * 1318.5 * bt) * 0.5 + sin(TAU * 1976.0 * bt * 1.002) * 0.22
+					+ sin(TAU * 3520.0 * bt) * 0.07 * exp(-bt * 9.0)) * at * exp(-bt * 3.2)
+		a[i] = air * 0.32 + bell * 0.3
+	# eco corto (dos reflexiones) para que suene en un espacio
+	for d in [[int(0.11 * RATE), 0.22], [int(0.23 * RATE), 0.1]]:
+		for i in range(a.size() - 1, d[0], -1):
+			a[i] += a[i - d[0]] * d[1]
+	return wav(a)
+
+
+## (01-12) Tutorial VR: paso cumplido. Dos notas de cristal ascendentes (quinta), muy suaves, con un "tic" tactil.
+static func tut_ok() -> AudioStreamWAV:
+	var a := _buf(1.4)
+	for i in a.size():
+		var t := float(i) / RATE
+		var s := 0.0
+		for nt in [[0.0, 987.8], [0.12, 1480.0]]:
+			var bt: float = t - nt[0]
+			if bt > 0.0:
+				s += (sin(TAU * nt[1] * bt) + sin(TAU * nt[1] * 2.0 * bt) * 0.15) * minf(1.0, bt / 0.005) * exp(-bt * 3.6) * 0.42
+		var tick := sin(TAU * 3200.0 * t) * exp(-t * 400.0) * 0.18
+		a[i] = s * 0.6 + tick
+	for d in [[int(0.13 * RATE), 0.2], [int(0.27 * RATE), 0.08]]:
+		for i in range(a.size() - 1, d[0], -1):
+			a[i] += a[i - d[0]] * d[1]
+	return wav(a)
+
+
+## (01-12) Tutorial VR: la barra de avance sube (un susurro muy corto y agudo, casi un roce de papel).
+static func tut_tick() -> AudioStreamWAV:
+	var a := _buf(0.09)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var hp := 0.0
+	var prev := 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		var nz := rng.randf_range(-1.0, 1.0)
+		hp = 0.7 * (hp + nz - prev)
+		prev = nz
+		a[i] = hp * 0.25 * minf(1.0, t / 0.004) * exp(-t * 60.0)
+	return wav(a)
