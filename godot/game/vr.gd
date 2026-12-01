@@ -18,6 +18,9 @@ extends Node3D
 ##             moverse por las opciones)
 ##  Agacharse  agachandose de verdad (altura del casco) o con el stick derecho hacia abajo.
 ##  En la mochila: stick der. elige, A usa, X combina, stick izq. a los lados cambia de bolsillo, Y cierra.
+##  MODO UNA MANO (solo el mando derecho; se prende solo sin mando izquierdo, o en la pausa): stick camina, clic
+##             corre; B mantenido + stick a los lados gira, + abajo agacha, + arriba GPS; B + A lampara,
+##             B + gatillo mochila, B + grip pausa; un toque de B: picota. Ver _poll_one_hand.
 
 const TURN := 0.5235988                  # 30 grados por golpe de stick
 const RAY_LEN := 3.0
@@ -111,6 +114,7 @@ func setup(w) -> void:
 	tut = load("res://game/vr_tutorial.gd").new()
 	add_child(tut)
 	tut.setup(self)
+	_load_cfg()
 	if "--autotest" in world.args and not "--vrtuto" in world.args:
 		tut.enabled = false                # las otras pruebas no esperan tarjetas
 	print("VR listo: casco=%s fisica=%d Hz" % [live, Engine.physics_ticks_per_second])
@@ -448,28 +452,13 @@ func _poll_input(d: float) -> void:
 	for s in ["l", "r"]:
 		for b in ["trigger_click", "grip_click", "ax_button", "by_button", "menu_button", "primary_click"]:
 			ed[s + b] = _edge(s, b)
+	_watch_left(d)
 	var um: String = world.ui_mode
 	var playing: bool = world.mode == "play" and um == ""
-	# --- gatillo derecho y A: "E" (usar / aceptar). El gatillo se mantiene como E mantenida (bajar el pique).
-	if ed["rtrigger_click"] == 1:
-		if playing and player.focus == null and world.pickaxe != null and world.pickaxe.out:
-			world.pickaxe.swing()
-		else:
-			_key(KEY_E, true)
-			e_down = true
-		_buzz(ctl_r, 0.15, 0.03)
-	elif ed["rtrigger_click"] == -1 and e_down:
-		_key(KEY_E, false)
-		e_down = false
-	if ed["rax_button"] == 1:
-		_tap(KEY_E)
-	# --- B: volver / cerrar (en el juego libre no hace nada: asi no se pausa sin querer)
-	if ed["rby_button"] == 1:
-		if um != "" or world.mode != "play":
-			_tap(KEY_ESCAPE)
-		elif playing and world.pickaxe != null:
-			_tap(KEY_Q)                                    # B: sacar o guardar la picota
-			_buzz(ctl_r, 0.3, 0.05)
+	if one_hand:
+		_poll_one_hand(d, ed, um, playing)
+	else:
+		_poll_right(d, ed, um, playing)
 	# --- menu del mando izquierdo: pausa
 	if ed["lmenu_button"] == 1:
 		_tap(KEY_ESCAPE)
@@ -496,49 +485,243 @@ func _poll_input(d: float) -> void:
 			_tap(KEY_F)
 		if ed["ltrigger_click"] == 1:
 			_tap(KEY_M)
-		if ed["rprimary_click"] == 1:
-			_tap(KEY_Q)
 		if ed["lprimary_click"] == 1:
 			run_on = not run_on
 			_buzz(ctl_l, 0.25 if run_on else 0.1, 0.04)
-		if ed["rgrip_click"] == 1 and not _pick_out():
-			_grab(ctl_r, true)
 		if ed["lgrip_click"] == 1:
 			_grab(ctl_l, false)
 	elif um == "map" and ed["ltrigger_click"] == 1:
 		_tap(KEY_M)
+
+
+## Mando derecho con los dos mandos en uso.
+func _poll_right(d: float, ed: Dictionary, um: String, playing: bool) -> void:
+	_right_trigger(ed, playing)
+	if ed["rax_button"] == 1:
+		_tap(KEY_E)
+	# --- B: volver / cerrar (en el juego libre no hace nada: asi no se pausa sin querer)
+	if ed["rby_button"] == 1:
+		if um != "" or world.mode != "play":
+			_tap(KEY_ESCAPE)
+		elif playing and world.pickaxe != null:
+			_tap(KEY_Q)                                    # B: sacar o guardar la picota
+			_buzz(ctl_r, 0.3, 0.05)
+	if playing:
+		if ed["rprimary_click"] == 1:
+			_tap(KEY_Q)
+		if ed["rgrip_click"] == 1 and not _pick_out():
+			_grab(ctl_r, true)
 	# --- stick derecho: giro en el juego, flechas en los menus
 	var rs := _stick("r")
 	if um in NAV_MODES:
-		var nd := Vector2i.ZERO
-		if absf(rs.x) > 0.6 and absf(rs.x) >= absf(rs.y):
-			nd = Vector2i(int(signf(rs.x)), 0)
-		elif absf(rs.y) > 0.6:
-			nd = Vector2i(0, -int(signf(rs.y)))       # stick arriba = subir en la lista
-		if nd != nav_dir:
-			nav_dir = nd
-			nav_t = 0.0
-			if nd != Vector2i.ZERO:
-				_tap(_arrow(nd))
-		elif nd != Vector2i.ZERO:
-			nav_t += d
-			if nav_t > 0.32:
-				nav_t = 0.18
-				_tap(_arrow(nd))
+		_nav(d, rs)
 	else:
 		nav_dir = Vector2i.ZERO
-		if absf(rs.x) > 0.7 and turn_ready and playing and world.hiding == null:
-			turn_ready = false
-			player.yaw -= signf(rs.x) * TURN
-		elif absf(rs.x) < 0.3:
-			turn_ready = true
-		# stick derecho hacia abajo: agacharse o pararse sin bajar el cuerpo (sentado, o para no cansarse)
-		if rs.y < -0.75 and absf(rs.x) < 0.5 and down_ready and playing:
-			down_ready = false
-			crouch_on = not crouch_on
-			_buzz(ctl_r, 0.2, 0.04)
-		elif rs.y > -0.3:
-			down_ready = true
+		_turn_crouch(rs, playing)
+
+
+## Gatillo derecho: "E" (usar / aceptar), mantenido como E mantenida (bajar el pique); con la picota en la mano y
+## nada enfocado, un golpe corto.
+func _right_trigger(ed: Dictionary, playing: bool) -> void:
+	if ed["rtrigger_click"] == 1:
+		if playing and player.focus == null and world.pickaxe != null and world.pickaxe.out:
+			world.pickaxe.swing()
+		else:
+			_key(KEY_E, true)
+			e_down = true
+		_buzz(ctl_r, 0.15, 0.03)
+	elif ed["rtrigger_click"] == -1 and e_down:
+		_key(KEY_E, false)
+		e_down = false
+
+
+func _nav(d: float, rs: Vector2) -> void:
+	var nd := Vector2i.ZERO
+	if absf(rs.x) > 0.6 and absf(rs.x) >= absf(rs.y):
+		nd = Vector2i(int(signf(rs.x)), 0)
+	elif absf(rs.y) > 0.6:
+		nd = Vector2i(0, -int(signf(rs.y)))       # stick arriba = subir en la lista
+	if nd != nav_dir:
+		nav_dir = nd
+		nav_t = 0.0
+		if nd != Vector2i.ZERO:
+			_tap(_arrow(nd))
+	elif nd != Vector2i.ZERO:
+		nav_t += d
+		if nav_t > 0.32:
+			nav_t = 0.18
+			_tap(_arrow(nd))
+
+
+func _turn_crouch(rs: Vector2, playing: bool) -> void:
+	if absf(rs.x) > 0.7 and turn_ready and playing and world.hiding == null:
+		turn_ready = false
+		player.yaw -= signf(rs.x) * TURN
+	elif absf(rs.x) < 0.3:
+		turn_ready = true
+	# stick derecho hacia abajo: agacharse o pararse sin bajar el cuerpo (sentado, o para no cansarse)
+	if rs.y < -0.75 and absf(rs.x) < 0.5 and down_ready and playing:
+		down_ready = false
+		crouch_on = not crouch_on
+		_buzz(ctl_r, 0.2, 0.04)
+	elif rs.y > -0.3:
+		down_ready = true
+
+
+# ------------------------------------------------------------------ MODO UNA MANO (solo el mando derecho)
+## Todo con el mando derecho. B funciona como tecla de cambio: un toque de B saca o guarda la picota (o vuelve
+## en los menus); MANTENIENDO B, los otros botones hacen lo que en el mando izquierdo:
+##   stick              caminar (hacia donde mira la cabeza) · clic del stick: correr
+##   gatillo / grip / A usar con el rayo / agarrar con la mano / aceptar (igual que siempre)
+##   B + stick izq./der. girar 30 grados      B + stick abajo   agacharse o pararse
+##   B + stick arriba   sacar o guardar el GPS (va en la mano derecha: se guarda la picota)
+##   B + A              lampara del casco     B + gatillo        abrir y cerrar la mochila
+##   B + grip           pausa
+## En la mochila: stick elige, A usa, gatillo combina, grip cambia de bolsillo, B cierra.
+## Se prende solo si el mando izquierdo no aparece por unos segundos, y a mano en la pausa ("Modo una mano").
+var one_hand := false
+var one_auto := false                     # lo prendio la deteccion del mando izquierdo (se apaga si vuelve)
+var l_missing_t := 0.0
+var l_back_t := 0.0
+var b_t := -1.0                            # segundos con B apretado (-1 suelto)
+var b_combo := false                       # B se uso como tecla de cambio
+var b_buzzed := false
+var stick_combo := Vector2i.ZERO           # ultimo gesto del stick con B (uno por empujon)
+const B_TAP := 0.35
+const CFG := "user://vr_ajustes.cfg"
+
+
+func _left_alive() -> bool:
+	if not live:
+		return not bool(sim.get("l_off", false))
+	return ctl_l.get_is_active() and ctl_l.get_has_tracking_data()
+
+
+## Mando izquierdo apagado o sin seguimiento por 3 s (con el derecho funcionando): se pasa solo a una mano.
+## Si se prendio solo y el izquierdo vuelve por 3 s, se vuelve a los dos mandos.
+func _watch_left(d: float) -> void:
+	if world.mode != "play":
+		return
+	if not _left_alive():
+		l_back_t = 0.0
+		l_missing_t += d
+		if l_missing_t > 3.0 and not one_hand:
+			set_one_hand(true, false)
+			one_auto = true
+	else:
+		l_missing_t = 0.0
+		if one_hand and one_auto:
+			l_back_t += d
+			if l_back_t > 3.0:
+				set_one_hand(false, false)
+
+
+func set_one_hand(on: bool, save := true) -> void:
+	if on == one_hand:
+		return
+	one_hand = on
+	one_auto = false
+	run_on = false
+	b_t = -1.0
+	var g = world.get("gps_hand")
+	if g != null and is_instance_valid(g):
+		g.set_vr_side(on)
+		if on and g.out and _pick_out():
+			world.pickaxe.toggle()                 # una sola mano: no van la picota y el GPS a la vez
+	_buzz(ctl_r, 0.5, 0.12)
+	world.play("gps", -10.0, 1.3 if on else 0.9)
+	world.ui.toast("MODO UNA MANO: todo con el mando derecho.\nMantén B para lo del mando izquierdo." if on
+			else "Modo de dos mandos.", 4.0)
+	if tut != null:
+		tut.on_one_hand(on)
+	if save and live:
+		var cf := ConfigFile.new()
+		cf.load(CFG)
+		cf.set_value("vr", "una_mano", on)
+		cf.save(CFG)
+
+
+func _load_cfg() -> void:
+	var cf := ConfigFile.new()
+	if live and cf.load(CFG) == OK and bool(cf.get_value("vr", "una_mano", false)):
+		set_one_hand.call_deferred(true, false)
+
+
+func _poll_one_hand(d: float, ed: Dictionary, um: String, playing: bool) -> void:
+	var shift := _b("r", "by_button")
+	# --- B: tecla de cambio mantenida, o un toque (al soltar) para la picota / volver
+	if ed["rby_button"] == 1:
+		b_t = 0.0
+		b_combo = false
+		b_buzzed = false
+		stick_combo = Vector2i.ZERO
+	elif shift and b_t >= 0.0:
+		b_t += d
+		if b_t > B_TAP and not b_buzzed:
+			b_buzzed = true
+			_buzz(ctl_r, 0.12, 0.03)             # aviso suave: B quedo como tecla de cambio
+	if ed["rby_button"] == -1:
+		if b_t >= 0.0 and b_t < B_TAP and not b_combo:
+			if um != "" or world.mode != "play":
+				_tap(KEY_ESCAPE)
+			elif playing and world.pickaxe != null:
+				_tap(KEY_Q)
+				_buzz(ctl_r, 0.3, 0.05)
+		b_t = -1.0
+	var rs := _stick("r")
+	if shift:
+		# --- combinaciones con B
+		if ed["rax_button"] == 1 and playing:
+			_tap(KEY_F)
+			b_combo = true
+		if ed["rtrigger_click"] == 1 and (playing or um == "inv"):
+			_tap(KEY_TAB)
+			b_combo = true
+		if ed["rgrip_click"] == 1 and (playing or um == "menu"):
+			_tap(KEY_ESCAPE)
+			b_combo = true
+		var g := Vector2i.ZERO
+		if absf(rs.x) > 0.7 and absf(rs.x) >= absf(rs.y):
+			g = Vector2i(int(signf(rs.x)), 0)
+		elif absf(rs.y) > 0.75:
+			g = Vector2i(0, int(signf(rs.y)))
+		if g != stick_combo:
+			stick_combo = g
+			if g != Vector2i.ZERO and playing:
+				b_combo = true
+				if g.x != 0 and world.hiding == null:
+					player.yaw -= float(g.x) * TURN
+				elif g.y < 0:
+					crouch_on = not crouch_on
+					_buzz(ctl_r, 0.2, 0.04)
+				elif g.y > 0:
+					_tap(KEY_M)
+		if um in NAV_MODES and stick_combo != Vector2i.ZERO:
+			b_combo = true
+		nav_dir = Vector2i.ZERO
+		return
+	stick_combo = Vector2i.ZERO
+	# --- sin B: lo de siempre del mando derecho, y el stick camina
+	if um == "inv":
+		if ed["rtrigger_click"] == 1:
+			_tap(KEY_C)                          # combinar
+		if ed["rgrip_click"] == 1:
+			_tap(KEY_1 + posmod(int(world.pocket) + 1, 3))
+		if ed["rax_button"] == 1:
+			_tap(KEY_E)
+	else:
+		_right_trigger(ed, playing)
+		if ed["rax_button"] == 1:
+			_tap(KEY_E)
+		if playing and ed["rgrip_click"] == 1 and not _pick_out() and not _gps_out():
+			_grab(ctl_r, true)
+	if playing and ed["rprimary_click"] == 1:
+		run_on = not run_on
+		_buzz(ctl_r, 0.25 if run_on else 0.1, 0.04)
+	if um in NAV_MODES:
+		_nav(d, rs)
+	else:
+		nav_dir = Vector2i.ZERO
 
 
 func _arrow(v: Vector2i) -> int:
@@ -555,13 +738,20 @@ func _buzz(c: XRController3D, amp: float, dur: float) -> void:
 
 
 # ------------------------------------------------------------------ llamado desde player.gd
+## Stick que camina: el izquierdo, o el derecho en modo una mano (salvo mientras B esta apretado: ahi gira).
+func _move_stick() -> Vector2:
+	if one_hand:
+		return Vector2.ZERO if _b("r", "by_button") else _stick("r")
+	return _stick("l")
+
+
 func move_input() -> Vector2:
-	var v := _stick("l")
+	var v := _move_stick()
 	return Vector2(v.x, -v.y)
 
 
 func run_input() -> bool:
-	if _stick("l") == Vector2.ZERO:
+	if _move_stick() == Vector2.ZERO:
 		run_on = false                    # al soltar el stick se deja de correr (como en la mayoria de juegos VR)
 	return run_on
 
@@ -849,9 +1039,12 @@ func _set_hold(at: AnimationTree, anim: String) -> void:
 func _update_hands() -> void:
 	# con la picota o el GPS en la mano, el puno queda cerrado sobre el mango
 	var pr := _pick_out()
-	var gl: bool = _gps_out() and world.ui_mode == ""
-	_set_hold(tree_r, HOLD_PICK if pr else "Grip")
+	var gps_shown: bool = _gps_out() and world.ui_mode == ""
+	var gl: bool = gps_shown and not one_hand
+	var gr: bool = gps_shown and one_hand and not pr          # una mano: el GPS va en la derecha
+	_set_hold(tree_r, HOLD_PICK if pr else (HOLD_GPS if gr else "Grip"))
 	_set_hold(tree_l, HOLD_GPS if gl else "Grip")
+	pr = pr or gr
 	tree_r.set("parameters/Grip/blend_amount", 1.0 if pr else _f("r", "grip"))
 	tree_r.set("parameters/Trigger/blend_amount", 1.0 if pr else _f("r", "trigger"))
 	tree_l.set("parameters/Grip/blend_amount", 1.0 if gl else _f("l", "grip"))
@@ -1221,7 +1414,11 @@ func _pt_chaos(rng: RandomNumberGenerator, steps: int, errs: Array, phase: Strin
 		elif r < 0.46:
 			var btns := ["r_trigger_click", "r_grip_click", "r_ax_button", "r_by_button", "l_ax_button", "l_by_button",
 					"l_trigger_click", "l_grip_click", "r_primary_click", "l_ax_button", "r_ax_button", "r_trigger_click"]
-			if rng.randf() < 0.04:
+			if one_hand:
+				btns = ["r_trigger_click", "r_grip_click", "r_ax_button", "r_primary_click", "r_ax_button", "r_trigger_click"]
+				if rng.randf() < 0.45:
+					_pt_press("r_by_button", rng.randi_range(2, 40))   # B: toque o mantenido (combinaciones)
+			elif rng.randf() < 0.04:
 				btns = ["l_menu_button"]           # el boton Menu solo, como lo aprieta una persona
 				for b in _pt_rel.keys():
 					if b != "r_stick_off":
@@ -1398,6 +1595,9 @@ func run_play_test() -> void:
 	print("VR PARTIDA semilla=", rng.seed)
 	tut.reset()
 	tut.enabled = true                       # primera partida: el tutorial sale de verdad
+	if "--unamano" in w.args:
+		sim["l_off"] = true                  # se juega solo con el mando derecho (el modo se prende solo)
+		print("VR PARTIDA con una mano")
 	var errs := []
 	w._start_play()
 	await w._wait(1.0)
@@ -1476,10 +1676,120 @@ func run_play_test() -> void:
 		errs.append("el HUD no se vuelve nitido al mirarlo (look_k=%.2f)" % hud.look_k)
 	if not inv_hidden:
 		errs.append("el HUD sigue sobre la mochila (ui=%s visible=%s)" % [w.ui_mode, hud.quad.visible])
+	if "--unamano" in w.args and not one_hand:
+		errs.append("el modo una mano no estaba activo al final")
 	print("VR PARTIDA acciones: ", _pt_stats)
 	for e in errs.slice(0, 25):
 		print("  ", e)
 	print("VR PARTIDA RESULTADO semilla=%d: %s (errores=%d)" % [rng.seed, "OK" if errs.is_empty() else "FALLA", errs.size()])
+
+
+## B mantenido + otro boton (o el stick), como lo hace una persona: B primero, despues el otro, y se suelta B.
+func _b_combo(btn: String, stick := Vector2.ZERO) -> void:
+	sim["r_by_button"] = true
+	await world._wait(0.15)
+	if stick != Vector2.ZERO:
+		sim["r_stick"] = stick
+		await world._wait(0.2)
+		sim["r_stick"] = Vector2.ZERO
+		await world._wait(0.1)
+	else:
+		await _press(btn)
+	sim["r_by_button"] = false
+	await world._wait(0.25)
+
+
+func _onehand_test(ok: Dictionary) -> void:
+	var w = world
+	await _pt_close_ui()
+	if w.gps_hand != null and w.gps_hand.out:
+		w.toggle_map()
+	if w.pickaxe != null and w.pickaxe.out:
+		w.pickaxe.toggle()
+	await w._wait(0.5)
+	var res := {}
+	# se suelta el mando izquierdo: a los 3 s el juego pasa solo a una mano
+	sim["l_off"] = true
+	await w._wait(1.5)
+	res["no_antes"] = not one_hand
+	await w._wait(2.2)
+	res["auto"] = one_hand and one_auto
+	res["texto"] = w.ui.vt("Abre la mochila con TAB") == "Abre la mochila: mantén B y aprieta el gatillo"
+	# caminar con el stick derecho (sin girar)
+	var p0: Vector3 = player.global_position
+	var y0: float = player.yaw
+	sim["r_stick"] = Vector2(0, 1)
+	await w._wait(1.0)
+	sim["r_stick"] = Vector2.ZERO
+	await w._wait(0.2)
+	var walked := Vector2(player.global_position.x - p0.x, player.global_position.z - p0.z).length()
+	res["camina"] = walked > 1.0 and absf(wrapf(player.yaw - y0, -PI, PI)) < 0.01
+	# B + stick a un lado: gira 30 grados (y no camina)
+	var p1: Vector3 = player.global_position
+	await _b_combo("", Vector2(1, 0))
+	res["gira"] = absf(absf(wrapf(player.yaw - y0, -PI, PI)) - TURN) < 0.02 and player.global_position.distance_to(p1) < 0.3
+	# B + stick abajo: agacharse; de nuevo: pararse
+	await _b_combo("", Vector2(0, -1))
+	var c1: bool = crouch_on
+	await _b_combo("", Vector2(0, -1))
+	res["agacha"] = c1 and not crouch_on
+	# B + A: lampara
+	var l0: bool = player.lamp.visible
+	await _b_combo("r_ax_button")
+	res["lampara"] = player.lamp.visible != l0
+	# B + gatillo: mochila; adentro grip cambia de bolsillo; B + gatillo la cierra
+	await _b_combo("r_trigger_click")
+	var inv_open: bool = w.ui_mode == "inv"
+	var pk0: int = int(w.pocket)
+	await _press("r_grip_click")
+	var pk1: int = int(w.pocket)
+	await _b_combo("r_trigger_click")
+	res["mochila"] = inv_open and pk1 == (pk0 + 1) % 3 and w.ui_mode == ""
+	# B + stick arriba: GPS en la mano derecha
+	await _b_combo("", Vector2(0, 1))
+	await w._wait(0.6)
+	var g = w.gps_hand
+	res["gps_derecha"] = g != null and g.out and g.get_parent() == ctl_r and g.vr_right
+	# un toque de B: picota (y el GPS se guarda: una sola mano)
+	await _press("r_by_button", 0.12)
+	await w._wait(0.4)
+	res["picota_toque"] = w.pickaxe != null and w.pickaxe.out and not g.out
+	await _press("r_by_button", 0.12)
+	await w._wait(0.3)
+	# B + grip: pausa con la fila "Modo una mano: SI"; un toque de B la cierra
+	await _b_combo("r_grip_click")
+	var menu_ok: bool = w.ui_mode == "menu" and w.ui.menu_l.text.find("Modo una mano:  SÍ") >= 0
+	await _press("r_by_button", 0.12)
+	await w._wait(0.4)
+	res["pausa"] = menu_ok and w.ui_mode == ""
+	await _tut_card_shot()
+	# vuelve el mando izquierdo: a los 3 s se vuelve a dos mandos y el GPS a la mano izquierda
+	sim["l_off"] = false
+	await w._wait(3.6)
+	res["vuelve"] = not one_hand and (g == null or g.get_parent() == ctl_l)
+	var bad := []
+	for k in res:
+		if not res[k]:
+			bad.append(k)
+	ok["una_mano"] = bad.is_empty()
+	print("VR una mano: %s fallan=%s (caminó %.2f m)" % [res, bad, walked])
+
+
+## Captura de la tarjeta del modo una mano (para revisar el diseno).
+func _tut_card_shot() -> void:
+	if tut.enabled:
+		return
+	tut.enabled = true
+	tut.cur = ""
+	tut.queue.clear()
+	tut.done.erase("una_mano")
+	tut.started = true
+	tut.on_one_hand(true)
+	await world._wait(1.6)
+	tut.vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../renders/juego_vr_tuto_tarjeta_una_mano.png"))
+	tut.cur = ""
+	tut.queue.clear()
+	tut.enabled = false
 
 
 func _tut_shot(id: String) -> void:
@@ -1801,6 +2111,8 @@ func run_test() -> void:
 	var tut_bus := String(tut.snd.bus)
 	ok["audio"] = room_steps >= 1 and idle_steps == 0 and muted and unmuted and chase_bus == "Musica" and tut_bus == "SFX"
 	print("VR audio: pasos caminando en la pieza=%d quieto=%d mudo_sin_casco=%s vuelve=%s persecucion=%s tutorial=%s" % [room_steps, idle_steps, muted, unmuted, chase_bus, tut_bus])
+	# 16. modo una mano: sin mando izquierdo por 3 s se pasa solo; todo con el derecho y B como tecla de cambio
+	await _onehand_test(ok)
 	# 15. rocas: aguantan 4 golpes, al cuarto revientan en esquirlas que se disuelven sin dejar escombro
 	var rk: RigidBody3D = w.level.make_rock(player.global_position + player.global_basis * Vector3(0, 0.4, -1.4), 0.8, 77)
 	var nodes0: int = w.level.get_child_count()

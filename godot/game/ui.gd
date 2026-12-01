@@ -510,7 +510,7 @@ func vr_key(k: String) -> String:
 		"Q":
 			return "B"
 		"M":
-			return "GATILLO IZQ."
+			return "B+STICK ARRIBA" if one_hand() else "GATILLO IZQ."
 	return k
 
 
@@ -541,9 +541,35 @@ const VR_TXT := [
 ]
 
 
+## (01-12) Modo una mano (solo el mando derecho): lo que era del mando izquierdo pasa a B mantenido + boton.
+const VR1_TXT := [
+	["Mantén [Clic derecho] para acercar el GPS.  [M] guardarlo.", "El GPS va en tu mano derecha: acércalo a la cara para leerlo.  [B + STICK ARRIBA] guardarlo."],
+	["En la mochila (TAB) combina la carcasa y la celda con C", "En la mochila (B + gatillo) combina la carcasa y la celda con el gatillo"],
+	["Abre la mochila con TAB", "Abre la mochila: mantén B y aprieta el gatillo"],
+	["Ábrala con TAB", "Ábrala con B + gatillo"],
+	["Cierra la mochila (TAB)", "Cierra la mochila (B)"],
+	["Pasa agachado (CTRL)", "Pasa agachado: agáchate de verdad (o B + stick abajo)"],
+	["Enciende la lámpara del casco con F", "Enciende la lámpara del casco: mantén B y aprieta A"],
+	["[W] bajar", "[STICK] bajar"],
+	["(TAB)", "(B + gatillo)"],
+	["con TAB", "con B + gatillo"],
+	["[TAB]", "[B+GATILLO]"],
+	["[M]", "[B+STICK ARRIBA]"],
+	["[F]", "[B+A]"],
+]
+
+
+func one_hand() -> bool:
+	return vr and world.vr != null and world.vr.one_hand
+
+
 func vt(s: String) -> String:
 	if not vr or s == "":
 		return s
+	if one_hand():
+		for pr in VR1_TXT:
+			if s.find(pr[0]) >= 0:
+				s = s.replace(pr[0], pr[1])
 	for pr in VR_TXT:
 		if s.find(pr[0]) >= 0:
 			s = s.replace(pr[0], pr[1])
@@ -989,6 +1015,8 @@ func _draw_pack() -> void:
 	var legend := [["WASD", "Mover"], ["E", "Usar"], ["C", "Combinar"], ["1 2 3", "Bolsillo"], ["TAB", "Cerrar"]]
 	if vr:
 		legend = [["STICK DER.", "Elegir"], ["A", "Usar"], ["X", "Combinar"], ["STICK IZQ.", "Bolsillo"], ["Y", "Cerrar"]]
+		if one_hand():
+			legend = [["STICK", "Elegir"], ["A", "Usar"], ["GATILLO", "Combinar"], ["GRIP", "Bolsillo"], ["B", "Cerrar"]]
 	for pair in legend:
 		lx += _keycap(c, Vector2(lx, ly), pair[0], k) + 6
 		_txt(c, f_body, Vector2(lx, ly + 11), pair[1], 11, Color(INK, 0.7 * k))

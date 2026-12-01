@@ -34,6 +34,46 @@ const STEPS := {
 	"escondite": {"t": "ESCONDIDO", "b": "Quédate quieto y en silencio. A levanta o baja la tapa para mirar.\nB sale del cajón.", "i": "hide", "max": 20.0, "k": "", "modes": ["hide"]},
 }
 
+## (01-12) Modo una mano: las tarjetas que hablan del mando izquierdo cambian de texto y de dibujo. El dibujo
+## "1b:boton:anim" es el mando derecho solo, con B encendido (mantenerlo) mas el boton; "1:boton:anim" sin B.
+const STEPS_ONE := {
+	"una_mano": {"t": "MODO UNA MANO", "b": "Todo va en el mando derecho. Sin B: el stick camina, clic al stick corre, un toque de B saca la picota.\nMANTENIENDO B: stick a los lados gira, abajo agacha, arriba GPS · A lámpara · gatillo mochila · grip pausa.", "i": "1b::", "max": 40.0, "k": "Mantén B y prueba una combinación"},
+	"caminar": {"b": "Empuja el stick del mando derecho hacia donde quieras ir. Caminas hacia donde miras.\nTambién puedes caminar de verdad por tu pieza.", "i": "1:stick:up"},
+	"girar": {"b": "Mantén B y empuja el stick a un lado para girar de a poco, sin marearte.\nO date vuelta en la vida real.", "i": "1b:stick:side", "k": "Mantén B y gira dos veces"},
+	"correr": {"b": "Mientras caminas, haz clic en el stick derecho (húndelo). Se deja de correr al soltar el stick.\nCorrer gasta aliento.", "i": "1:stick:click"},
+	"pausa": {"b": "Mantén B y aprieta el GRIP para pausar (volumen, modo una mano y salir).\nEn los menús, un toque de B vuelve atrás.", "i": "1b:grip:"},
+	"mochila": {"b": "Mantén B y aprieta el GATILLO para abrir y cerrar la mochila.\nAdentro: stick elige, A usa, gatillo combina, grip cambia de bolsillo.", "i": "1b:trigger:", "k": "Abre la mochila con B + gatillo"},
+	"lampara": {"b": "Mantén B y aprieta A para prender y apagar la lámpara del casco.\nAbajo no hay otra luz: cuídala.", "i": "1b:a:", "k": "Prende la lámpara con B + A"},
+	"agacharse": {"b": "Por aquí no se pasa de pie. Agáchate de verdad, doblando las rodillas, y avanza.\nSi juegas sentado: mantén B y empuja el stick hacia abajo."},
+	"gps": {"b": "Va en tu mano derecha (la picota se guarda). Acércalo a la cara para hacer zoom y gíralo para orientar el plano.\nB + stick arriba lo guarda."},
+}
+
+
+## La tarjeta con los textos del modo en uso.
+func _st(id: String) -> Dictionary:
+	var st: Dictionary = STEPS.get(id, STEPS_ONE.get(id, {})).duplicate()
+	if vr != null and vr.one_hand and STEPS_ONE.has(id):
+		st.merge(STEPS_ONE[id], true)
+	return st
+
+
+## Al pasar a una mano: la tarjeta que lo explica va primero; las de botones ya vistas se repiten con los
+## botones nuevos (caminar, girar, correr, pausa, mochila, lampara).
+func on_one_hand(on: bool) -> void:
+	if not on or not enabled:
+		return
+	for id in ["pausa", "lampara", "mochila", "correr", "girar", "caminar"]:
+		if done.has(id) and started:
+			done.erase(id)
+			_want(id)
+	done.erase("una_mano")
+	queue.erase("una_mano")
+	if cur != "" and cur != "una_mano" and ok_t < 0.0:
+		queue.push_front(cur)               # la que estaba se retoma despues
+		cur = ""
+		gap = 0.0
+	queue.push_front("una_mano")
+
 var vr
 var world
 var player
@@ -186,7 +226,7 @@ func _process(d: float) -> void:
 		if ok_t < 0.0:
 			var p := _progress()
 			prog = maxf(prog, p)
-			if prog >= 1.0 or (t > float(STEPS[cur]["max"]) and vis):
+			if prog >= 1.0 or (t > float(_st(cur)["max"]) and vis):
 				_complete()
 		else:
 			ok_t += d
@@ -218,7 +258,7 @@ func _process(d: float) -> void:
 func _can_show(id: String) -> bool:
 	if world.mode != "play" or world.dead:
 		return false
-	var modes: Array = STEPS[id].get("modes", [""])
+	var modes: Array = _st(id).get("modes", [""])
 	return String(world.ui_mode) in modes
 
 
@@ -337,6 +377,8 @@ func _progress() -> float:
 			return 0.0 if g == null else clampf((float(g.vr_zoom) - 1.0) / 0.5, 0.0, 1.0)
 		"escondite":
 			return 1.0 if hide_seen and world.ui_mode != "hide" else 0.0
+		"una_mano":
+			return 1.0 if vr.b_combo and t > 1.5 else 0.0
 	return 0.0
 
 
@@ -366,7 +408,7 @@ func _place(d: float) -> void:
 func _draw_card() -> void:
 	if cur == "":
 		return
-	var st: Dictionary = STEPS[cur]
+	var st: Dictionary = _st(cur)
 	var c := cv
 	var k := 1.0 - pow(1.0 - show_k, 3.0)
 	var r := Rect2(14, 14, VPW - 28, VPH - 28)
@@ -404,9 +446,12 @@ func _draw_card() -> void:
 	c.draw_string(f_title, Vector2(x, y), title, HORIZONTAL_ALIGNMENT_LEFT, 600, tsize, INK)
 	# texto que se escribe solo (rapido, sin hacer esperar)
 	y += 44
-	var body := String(st["b"])
-	var n := int(clampf(t * 90.0, 0.0, body.length()))
-	c.draw_multiline_string(f_body, Vector2(x, y), body.substr(0, n), HORIZONTAL_ALIGNMENT_LEFT, 590, 31, 8, Color(INK, 0.86))
+	if cur == "una_mano":
+		_combo_list(c, x, y - 6)
+	else:
+		var body := String(st["b"])
+		var n := int(clampf(t * 90.0, 0.0, body.length()))
+		c.draw_multiline_string(f_body, Vector2(x, y), body.substr(0, n), HORIZONTAL_ALIGNMENT_LEFT, 590, 31, 8, Color(INK, 0.86))
 	# estado y barra de avance
 	var by := float(VPH) - 86.0
 	var ok := ok_t >= 0.0
@@ -443,10 +488,38 @@ func _check(c: CanvasItem, p: Vector2, a: float) -> void:
 			c.draw_line(p2, p2.lerp(p3, (u - 0.5) * 2.0), INK, 4.0)
 
 
+## Tarjeta del modo una mano: las combinaciones como tabla (boton a la izquierda, que hace a la derecha); las
+## filas entran una tras otra. Se lee de un vistazo en el casco, a diferencia de un parrafo largo.
+const COMBOS := [["STICK", "Caminar  ·  clic: correr"], ["B  (un toque)", "Sacar o guardar la picota"],
+		["B + STICK AL LADO", "Girar"], ["B + STICK ABAJO", "Agacharte o pararte"], ["B + STICK ARRIBA", "Sacar o guardar el GPS"],
+		["B + A", "Lámpara del casco"], ["B + GATILLO", "Abrir la mochila"], ["B + GRIP", "Pausa"]]
+
+
+func _combo_list(c: CanvasItem, x: float, y: float) -> void:
+	for i in COMBOS.size():
+		var k := clampf(t * 6.0 - i * 0.6, 0.0, 1.0)
+		if k <= 0.0:
+			break
+		var ry := y + i * 40.0
+		var key: String = COMBOS[i][0]
+		var held: bool = key.begins_with("B +")
+		var pill := StyleBoxFlat.new()
+		pill.set_corner_radius_all(8)
+		pill.bg_color = Color(RED, 0.18 * k) if held else Color(1, 1, 1, 0.07 * k)
+		c.draw_style_box(pill, Rect2(x - 6 + (1.0 - k) * 20.0, ry - 4, 226, 34))
+		c.draw_string(f_cond, Vector2(x + 6 + (1.0 - k) * 20.0, ry + 22), key, HORIZONTAL_ALIGNMENT_LEFT, 210, 25, Color(INK if held else ACC, k))
+		c.draw_string(f_body, Vector2(x + 236, ry + 23), String(COMBOS[i][1]), HORIZONTAL_ALIGNMENT_LEFT, 360, 25, Color(INK, 0.86 * k))
+
+
 ## Que se dibuja a la derecha: los mandos con el boton encendido, o una figura para los gestos del cuerpo.
 func _draw_icon(c: CanvasItem, ic: String, box: Rect2) -> void:
 	var cl := box.get_center() + Vector2(-110, 10)
 	var cr := box.get_center() + Vector2(110, 10)
+	if ic.begins_with("1"):
+		# modo una mano: solo el mando derecho, mas grande, con B encendido si hay que mantenerlo
+		var parts := ic.split(":")
+		_ctl(c, box.get_center() + Vector2(0, -10), false, parts[1] if parts.size() > 1 else "", parts[2] if parts.size() > 2 else "", 1.15, parts[0] == "1b")
+		return
 	match ic:
 		"a":
 			_ctl(c, cl, true, "", "")
@@ -490,7 +563,7 @@ func _draw_icon(c: CanvasItem, ic: String, box: Rect2) -> void:
 
 ## Mando Touch Plus del Quest 3 visto desde arriba (sin aro): cara con el stick por fuera y los botones por
 ## dentro, gatillo al frente, grip en el mango del lado de adentro. 'hl' = lo encendido.
-func _ctl(c: CanvasItem, p: Vector2, left: bool, hl: String, anim: String, sc := 1.0) -> void:
+func _ctl(c: CanvasItem, p: Vector2, left: bool, hl: String, anim: String, sc := 1.0, with_b := false) -> void:
 	var sgn := 1.0 if left else -1.0      # +1: hacia adentro (hacia el otro mando)
 	var line := Color(1, 1, 1, 0.55)
 	var face := Color(0.09, 0.1, 0.11, 1.0)
@@ -537,14 +610,14 @@ func _ctl(c: CanvasItem, p: Vector2, left: bool, hl: String, anim: String, sc :=
 	var n1 := "X" if left else "A"
 	var n2 := "Y" if left else "B"
 	_btn(c, b1, n1, hl == n1.to_lower() or (hl == "ab" and n1 == "A"), sc, hot)
-	_btn(c, b2, n2, hl == n2.to_lower() or (hl == "ab" and n2 == "B"), sc, hot)
+	_btn(c, b2, n2, hl == n2.to_lower() or (hl == "ab" and n2 == "B") or (with_b and n2 == "B"), sc, hot)
 	if left:
 		var mp := p + Vector2(-6, 38) * sc
 		c.draw_circle(mp, 7 * sc, hot if hl == "menu" else Color(0.35, 0.37, 0.38))
 		if hl == "menu":
 			_ring(c, mp, 7 * sc, fmod(t, 1.4) / 1.4)
 	# rotulos
-	var lab := "IZQUIERDO" if left else "DERECHO"
+	var lab := "IZQUIERDO" if left else ("UNA MANO" if with_b else "DERECHO")
 	c.draw_string(f_cond, p + Vector2(-70, 210) * sc, lab, HORIZONTAL_ALIGNMENT_CENTER, 140 * sc, int(22 * sc), Color(DIM, 0.8))
 	var what := ""
 	match hl:
@@ -554,6 +627,8 @@ func _ctl(c: CanvasItem, p: Vector2, left: bool, hl: String, anim: String, sc :=
 		"menu": what = "MENÚ"
 		"ab": what = "A  ·  B"
 		"a", "b", "x", "y": what = hl.to_upper()
+	if with_b:
+		what = "MANTÉN B" if what == "" else "B  +  " + what
 	if what != "":
 		var fs := int(30 * sc)
 		while fs > 16 and f_title.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 205 * sc:

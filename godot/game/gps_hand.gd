@@ -37,6 +37,7 @@ const VP_SIZE := Vector2i(480, 580)  # 48 x 58 mm a 10 px/mm
 # nudillos, +Y hacia uno). Sale por arriba del puno con la pantalla hacia la cara; se lee acercando la mano, como uno real.
 const VR_BASIS := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 var vr_hand: Node3D = null
+var vr_right := false                  # modo una mano: el GPS va en el mando derecho
 var vr_xf := Transform3D(VR_BASIS, Vector3(0, 0.0, -0.07))
 var vr_yaw := 0.0                    # rumbo del aparato (no de la cabeza): girar el mando gira el plano
 var vr_zoom := 1.0                   # acercarlo a la cara agranda el plano (1 .. 2,2)
@@ -141,6 +142,16 @@ func _mat_slot(key: String, m: Material) -> void:
 				mi.set_surface_override_material(i, m)
 
 
+## Modo una mano: el aparato pasa al mando derecho (y vuelve al izquierdo al salir del modo).
+func set_vr_side(right: bool) -> void:
+	if vr_hand == null or right == vr_right:
+		return
+	vr_right = right
+	var to: Node3D = world.vr.ctl_r if right else world.vr.ctl_l
+	vr_hand = to
+	reparent(to, false)
+
+
 func toggle() -> void:
 	out = not out
 	if out:
@@ -171,7 +182,7 @@ func _process(d: float) -> void:
 		var kk := k * k * (3.0 - 2.0 * k)
 		# la base del aparato dentro del puno (hueco medido en los huesos de la mano), la pantalla hacia la palma,
 		# o sea hacia uno cuando se mira la mano
-		transform = (world.vr.fist_frame(false) * vr_xf).scaled_local(Vector3.ONE * maxf(0.01, kk))
+		transform = (world.vr.fist_frame(vr_right) * vr_xf).scaled_local(Vector3.ONE * maxf(0.01, kk))
 		_vr_read(d)
 		_tick_screen(d, p, kk)
 		return

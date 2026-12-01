@@ -120,6 +120,18 @@ picota, bolsillos con stick izq., textos con botones, sombras solo en 3 luces). 
   equipo: sticks, botones, caminar/agacharse de verdad, golpes con el brazo, GPS, menú de Meta, saltos y objetos).
   Capturas `renders/juego_vr_hud_*.png` y `juego_vr_hud_visor_*.png`.
 
+## Modo una mano (solo mando derecho, 01-12 noche)
+
+- Se prende solo si el mando izquierdo no tiene seguimiento por 3 s (y se apaga solo si vuelve 3 s), o a mano en
+  la pausa: en VR la fila "Pantalla completa" es "Modo una mano: SÍ/NO" (se guarda en `user://vr_ajustes.cfg`).
+- B es tecla de cambio: un toque (al soltar, < 0,35 s) saca/guarda la picota o vuelve en menús; mantenido:
+  B + stick al lado gira 30°, B + stick abajo agacha, B + stick arriba GPS (va en la mano derecha y guarda la
+  picota), B + A lámpara, B + gatillo mochila, B + grip pausa. Sin B: stick camina, clic corre, gatillo/grip/A
+  como siempre. En la mochila: stick elige, A usa, gatillo combina, grip cambia de bolsillo, B cierra.
+- Textos de ayuda (`ui.VR1_TXT`), leyenda de la mochila y tarjetas del tutorial (`STEPS_ONE`, tarjeta
+  "MODO UNA MANO" con la tabla de combinaciones) cambian solos. Código: `vr._poll_one_hand`, `gps_hand.set_vr_side`.
+- Pruebas: caso "una_mano" en `--vr` (22/22); partidas `--vrpartidas --unamano semilla=N`.
+
 ## Pendiente / lo que falta
 
 1. **Probarlo en el Quest 3**: orientación del guante (rotación −60° de la pose grip, como XR Tools), altura del

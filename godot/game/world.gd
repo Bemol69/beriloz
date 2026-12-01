@@ -769,7 +769,8 @@ func _vol_bar(v: float) -> String:
 
 func menu_refresh() -> void:
 	var rows := ["Música        " + _vol_bar(vol_music), "Sonidos       " + _vol_bar(vol_sfx),
-			"Pantalla completa:  " + ("SÍ" if fullscreen else "NO"), "Continuar", "Salir del juego"]
+			("Modo una mano:  " + ("SÍ" if vr.one_hand else "NO")) if vr != null else ("Pantalla completa:  " + ("SÍ" if fullscreen else "NO")),
+			"Continuar", "Salir del juego"]
 	var text := ""
 	for i in rows.size():
 		text += ("> " if i == menu_sel else "   ") + rows[i] + "\n"
@@ -806,17 +807,25 @@ func menu_key(k: int) -> void:
 		elif menu_sel == 1:
 			vol_sfx = clampf(snappedf(vol_sfx + step, 0.1), 0.0, 1.0)
 		elif menu_sel == 2:
-			fullscreen = not fullscreen
+			if vr != null:
+				vr.set_one_hand(not vr.one_hand)     # en el casco esta fila es el modo una mano
+			else:
+				fullscreen = not fullscreen
 		_apply_settings()
 		play("inv_move", -8.0, 1.2)
 	elif k in [KEY_E, KEY_ENTER, KEY_SPACE]:
 		if menu_sel == 2:
-			fullscreen = not fullscreen
-			_apply_settings()
+			if vr != null:
+				vr.set_one_hand(not vr.one_hand)
+			else:
+				fullscreen = not fullscreen
+				_apply_settings()
 		elif menu_sel == 3:
 			toggle_menu()
 			return
 		elif menu_sel == 4:
+			if auto:
+				print("PRUEBA: se eligio Salir del juego en la pausa")
 			get_tree().quit()
 			return
 	menu_refresh()
@@ -2698,7 +2707,7 @@ func toggle_lamp() -> void:
 
 
 func _key_q() -> void:
-	if vr == null and gps_hand != null and gps_hand.out and not pickaxe.out:
+	if (vr == null or vr.one_hand) and gps_hand != null and gps_hand.out and not pickaxe.out:
 		gps_hand.toggle()                    # sacar la picota guarda el GPS (en VR cada cosa va en su mano)
 	pickaxe.toggle()
 
@@ -2793,6 +2802,8 @@ func gps_dev() -> Node3D:
 	if gps_hand == null or not is_instance_valid(gps_hand):
 		gps_hand = load("res://game/gps_hand.gd").new()
 		gps_hand.setup(self, player.cam)
+		if vr != null and vr.one_hand:
+			gps_hand.set_vr_side(true)          # modo una mano: va en el mando derecho
 	return gps_hand
 
 
@@ -2803,7 +2814,7 @@ func toggle_map() -> void:
 		play("volver", -8.0)
 	elif ui_mode == "" and has_gps:
 		var g := gps_dev()
-		if vr == null and not g.out and pickaxe != null and pickaxe.out:
+		if (vr == null or vr.one_hand) and not g.out and pickaxe != null and pickaxe.out:
 			pickaxe.toggle()                 # una mano para cada cosa: se guarda la picota
 		g.toggle()
 		if g.out and not has_meta("gps_hint"):
