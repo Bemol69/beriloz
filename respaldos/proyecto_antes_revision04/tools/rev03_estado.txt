@@ -1,0 +1,11 @@
+Dos capas temporales|Hecho|Capa antigua: madera, cajones con herrajes, faroles, picotas, palas, baldes, poleas, cuerda, rieles cortados, cañería oxidada. Capa reciente: postes de seguridad, cinta, focos LED, estacas, caja de muestras, flechas y marcas de topografía.
+Sistema de líneas|Hecho|Ventilación auxiliar negra con flejes; aire comprimido amarillo en ménsulas cada 1,5 m con tapones; agua azul y aire amarillo de la base ya entraban por pasamuros; cañería antigua solo en labores.
+Zona antes del agua|Hecho|Perímetro, ruta segura con cuerda guía, dos carteles sobre postes, foco LED, huellas de trabajo moderno y antiguo.
+Geología y humedad|Hecho|Roca natural distinta, manchas de hierro, calcita en orillas y goteos, estalactitas solo en cavidades naturales.
+Agua por zona|Hecho|Túnel turbio y pardo con sedimento; laguna oscura, limpia y quieta.
+Lore en la base|Hecho|Terminal con 6 entradas, procedimiento de ingreso en el corcho, notas en casilleros, tablero de turnos y radio.
+Casilleros|Hecho|Base sin óxido (pintura en uso); cajones y casilleros de la mina se abren al rebuscar.
+Robots|Hecho|Desgaste, etiqueta de inventario y barro en los pies.
+Mochila e inventario|Hecho|Lona y correas con material, panel de lona cosida, objeto seleccionado en 3D.
+Señalética con contexto|Parcial|Flechas y marcas en la galería y en las zonas investigadas; falta extenderlas a todos los cruces.
+Repetición de piso y paneles|Pendiente|No se tocó en esta pasada.

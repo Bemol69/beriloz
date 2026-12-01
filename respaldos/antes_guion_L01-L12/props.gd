@@ -1,0 +1,306 @@
+extends RefCounted
+## Biblioteca de utileria modelada en Blender (tools/build_props.py -> models/props.glb).
+## spawn() duplica un objeto por nombre y le pone los materiales de la familia (pintura, metal, madera...)
+## con texturas en proyeccion triplanar local, para que todos tengan la misma densidad de texel.
+
+const PALETTE := {
+	"carbon": Color("252C2C"), "frio": Color("67848C"), "sodio": Color("C99B50"),
+	"alerta": Color("A43E36"), "oxido": Color("85542D"), "hazard": Color("C99B50"),
+}
+
+var lib := {}
+var mats := {}
+var root: Node3D
+
+
+func _init() -> void:
+	# props.glb = biblioteca general; props_r04.glb = piezas de ingenieria de la revision artistica 04
+	for path in ["res://models/props.glb", "res://models/props_r04.glb"]:
+		if not ResourceLoader.exists(path):
+			continue
+		var ps: PackedScene = load(path)
+		var r: Node3D = ps.instantiate()
+		if root == null:
+			root = r
+		for ch in r.get_children():
+			if String(ch.name).begins_with("P_"):
+				lib[String(ch.name).substr(2)] = ch
+	_make_mats()
+
+
+func _tex(name: String) -> Texture2D:
+	return load("res://textures/env/%s.png" % name)
+
+
+func textured(tex: String, col: Color, rough: float, metal := 0.0, scale := 1.0, normal := true, world := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _tex(tex)
+	m.albedo_color = col
+	if normal:
+		m.normal_enabled = true
+		m.normal_texture = _tex(tex + "_n")
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = world
+	m.uv1_scale = Vector3.ONE * scale
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func flat(col: Color, rough := 0.6, emit := 0.0, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metal
+	if emit > 0.0:
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = emit
+	return m
+
+
+## Pintura industrial de un color dado (para variantes por instancia: casillero sucio, tuberia azul...)
+func paint(col: Color, rough := 0.55, wear := 1.0) -> StandardMaterial3D:
+	var m := textured("paint", col, rough, 0.2, 1.6)
+	m.normal_scale = wear
+	return m
+
+
+func _make_mats() -> void:
+	for k in PALETTE:
+		mats["M_" + k] = paint(PALETTE[k])
+	mats["M_hazard"] = textured("hazard", Color(1, 1, 1), 0.6, 0.15, 2.5)
+	mats["M_hazard_dome"] = textured("hazard", Color(1, 1, 1), 0.55, 0.2, 3.0)
+	mats["M_robot_armor"] = textured("paint", Color(0.5, 0.49, 0.46), 0.55, 0.35, 1.6)
+	mats["M_pouch"] = textured("fabric", Color(0.42, 0.29, 0.18), 0.9, 0.0, 5.0)
+	mats["M_steel"] = textured("metal", Color(0.62, 0.63, 0.64), 0.38, 0.85, 2.0)
+	mats["M_steel_dark"] = textured("metal", Color(0.24, 0.25, 0.26), 0.45, 0.75, 2.0)
+	mats["M_galv"] = textured("metal", Color(0.72, 0.74, 0.74), 0.5, 0.8, 1.5)
+	mats["M_oxido"] = textured("rust", Color(1.0, 0.85, 0.7), 0.75, 0.4, 1.4)
+	mats["M_wood"] = textured("wood", Color(0.9, 0.82, 0.74), 0.85, 0.0, 1.2)
+	mats["M_wood_old"] = textured("wood", Color(0.7, 0.62, 0.55), 0.9, 0.0, 1.2)
+	mats["M_fabric"] = textured("fabric", Color(0.055, 0.058, 0.062), 1.0, 0.0, 8.0)
+	mats["M_fabric"].specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mats["M_fabric_inner"] = textured("fabric", Color(0.1, 0.1, 0.095), 1.0, 0.0, 9.0)   # forro: se lee el fondo del bolsillo
+	mats["M_hivis"] = textured("fabric", Color(0.85, 0.42, 0.12), 0.85, 0.0, 6.0)
+	var refl := flat(Color(0.82, 0.83, 0.78), 0.22)
+	refl.rim_enabled = true
+	refl.rim = 1.0
+	refl.emission_enabled = true
+	refl.emission = Color(0.3, 0.3, 0.28)
+	refl.emission_energy_multiplier = 0.15
+	mats["M_reflect"] = refl
+	mats["M_rubber"] = flat(Color(0.06, 0.06, 0.06), 0.9)
+	mats["M_plastic_white"] = textured("paint", Color(0.84, 0.82, 0.76), 0.45, 0.0, 1.6)
+	mats["M_plastic_blue"] = flat(Color(0.2, 0.3, 0.38), 0.45)
+	mats["M_plastic_red"] = flat(Color(0.55, 0.18, 0.14), 0.45)
+	mats["M_screen"] = flat(Color(0.02, 0.05, 0.06), 0.15)
+	var glass := flat(Color(0.08, 0.1, 0.1, 0.55), 0.05)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mats["M_glass"] = glass
+	var bottle := flat(Color(0.45, 0.6, 0.7, 0.45), 0.08)
+	bottle.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mats["M_bottle"] = bottle
+	mats["M_light_cool"] = flat(Color(0.95, 0.96, 1.0), 0.3, 3.0)
+	mats["M_light_warm"] = flat(Color(1.0, 0.8, 0.55), 0.3, 3.0)
+	mats["M_lamp_red"] = flat(Color(0.8, 0.12, 0.08), 0.3, 1.5)
+	mats["M_led"] = flat(Color(0.95, 0.68, 0.25), 0.3, 2.5)
+	mats["M_paper"] = flat(Color(0.78, 0.75, 0.66), 0.95)
+	mats["M_cork"] = flat(Color(0.45, 0.33, 0.21), 0.95)
+	mats["M_cardboard"] = textured("cardboard", Color(1, 1, 1), 0.95, 0.0, 2.2)
+	mats["M_kraft_dark"] = textured("cardboard", Color(0.6, 0.55, 0.5), 0.95, 0.0, 2.2, false)
+	mats["M_tape"] = flat(Color(0.62, 0.55, 0.4), 0.35)
+	mats["M_carton_print"] = _print_mat("carton_print", 0.85)
+	mats["M_tambor_print"] = _print_mat("tambor_print", 0.6)
+	mats["M_drum"] = textured("drum", Color(1, 1, 1), 0.5, 0.55, 1.4)
+	# nivel -640 (rework 2026-11-16)
+	mats["M_naranja"] = paint(Color("C5651E"), 0.55, 1.4)
+	mats["M_yeso"] = textured("paint", Color(0.92, 0.89, 0.82), 0.75, 0.0, 2.0)
+	mats["M_yeso_manto"] = textured("paint", Color(0.56, 0.16, 0.13), 0.5, 0.0, 3.0)
+	mats["M_yeso_piel"] = textured("paint", Color(0.82, 0.66, 0.53), 0.55, 0.0, 3.0)
+	mats["M_yeso_torre"] = textured("paint", Color(0.6, 0.56, 0.5), 0.7, 0.0, 3.0)
+	mats["M_nicho_fondo"] = textured("paint", Color(0.24, 0.35, 0.47), 0.8, 0.0, 2.0)
+	mats["M_brass"] = flat(Color(0.69, 0.54, 0.24), 0.35, 0.0, 0.9)
+	var ber := flat(Color(0.42, 0.04, 0.06), 0.08, 0.0, 0.1)
+	ber.emission_enabled = true
+	ber.emission = Color(0.85, 0.06, 0.08)
+	ber.emission_energy_multiplier = 0.5
+	ber.rim_enabled = true
+	ber.rim = 0.5
+	mats["M_berilo"] = ber
+	mats["M_hose_blue"] = textured("fabric", Color(0.18, 0.29, 0.4), 0.7, 0.0, 6.0)
+	mats["M_tape_brown"] = flat(Color(0.55, 0.42, 0.25), 0.35)
+	mats["M_copper"] = flat(Color(0.6, 0.35, 0.2), 0.4, 0.0, 0.85)
+	mats["M_food"] = flat(Color(0.35, 0.2, 0.1), 0.8)
+	mats["M_rock"] = textured("rock", Color(1, 1, 1), 0.92, 0.0, 2.0)
+	mats["M_rope"] = textured("fabric", Color(0.42, 0.34, 0.23), 0.95, 0.0, 10.0)
+	mats["M_pink"] = flat(Color(0.8, 0.25, 0.38), 0.6)
+	mats["M_duct_black"] = textured("fabric", Color(0.09, 0.095, 0.1), 0.8, 0.0, 3.0)
+	# ---- materiales reales (ambientCG CC0, Cambios.docx 15-11-2026): ninguna superficie plana sin textura
+	mats["M_door_inox"] = textured("inox", Color(0.95, 0.96, 0.97), 0.3, 0.9, 1.6)
+	mats["M_steel_polish"] = textured("inox", Color(1.0, 1.0, 1.0), 0.22, 0.95, 2.0)
+	mats["M_door_panel"] = textured("enamel", Color(0.6, 0.72, 0.77), 0.45, 0.1, 1.2)
+	mats["M_door_sign"] = textured("enamel", Color(1.0, 0.78, 0.15), 0.5, 0.0, 2.0)
+	mats["M_plastic_white"] = textured("enamel", Color(0.92, 0.9, 0.85), 0.42, 0.05, 1.4)
+	mats["M_plastic_blue"] = textured("plastic", Color(0.28, 0.4, 0.5), 0.45, 0.0, 3.0)
+	mats["M_plastic_red"] = textured("plastic", Color(0.72, 0.22, 0.16), 0.42, 0.0, 3.0)
+	mats["M_orange_plastic"] = textured("plastic", Color(1.0, 0.5, 0.2), 0.48, 0.0, 3.0)
+	mats["M_acc_housing"] = textured("plastic", Color(0.16, 0.35, 0.72), 0.42, 0.0, 4.0)
+	mats["M_rubber"] = textured("rubber", Color(0.1, 0.1, 0.1), 0.88, 0.0, 4.0)
+	mats["M_fiberglass"] = textured("plastic", Color(1.0, 0.78, 0.22), 0.38, 0.0, 3.0)
+	mats["M_whiteboard"] = textured("enamel", Color(1.0, 1.0, 0.98), 0.2, 0.0, 1.0)
+	mats["M_fridge_liner"] = textured("enamel", Color(1.0, 1.0, 1.0), 0.35, 0.0, 1.5)
+	mats["M_duct_gray"] = textured("inox", Color(0.75, 0.76, 0.75), 0.5, 0.7, 1.0)
+	mats["M_brass"] = textured("inox", Color(0.85, 0.66, 0.32), 0.32, 0.9, 2.0)
+	mats["M_forged"] = textured("metal", Color(0.24, 0.26, 0.28), 0.4, 0.75, 2.0)
+	mats["M_leather"] = textured("leather", Color(0.55, 0.36, 0.2), 0.7, 0.0, 4.0)
+	mats["M_glove"] = textured("leather", Color(0.95, 0.5, 0.18), 0.75, 0.0, 5.0)
+	mats["M_poly"] = textured("poly", Color(0.12, 0.13, 0.13), 0.85, 0.0, 6.0)
+	mats["M_hivis"] = textured("polyv", Color(1.0, 0.5, 0.16), 0.85, 0.0, 5.0)
+	mats["M_knit"] = textured("fabric", Color(0.1, 0.1, 0.1), 0.95, 0.0, 12.0)
+	mats["M_phone_yellow"] = textured("paint", Color(0.92, 0.64, 0.1), 0.5, 0.15, 1.8)
+	mats["M_ext_red"] = textured("enamel", Color(0.68, 0.11, 0.08), 0.3, 0.1, 1.5)
+	mats["M_pad_blue"] = textured("poly", Color(0.2, 0.3, 0.42), 0.85, 0.0, 6.0)
+	mats["M_key"] = textured("plastic", Color(0.2, 0.21, 0.22), 0.5, 0.0, 6.0)
+	mats["M_wrap_red"] = textured("plastic", Color(0.66, 0.14, 0.1), 0.3, 0.1, 4.0)
+	mats["M_wrap_dark"] = flat(Color(0.45, 0.1, 0.07), 0.4)
+	mats["M_an_yellow"] = textured("plastic", Color(0.9, 0.64, 0.1), 0.45, 0.0, 4.0)
+	mats["M_cell_dark"] = textured("plastic", Color(0.16, 0.16, 0.17), 0.5, 0.0, 4.0)
+	mats["M_beacon_amber"] = flat(Color(1.0, 0.6, 0.12), 0.25, 1.2)
+	# revision artistica 04: HDPE (negro mate con leve relieve), carcasa del letrero de evacuacion
+	mats["M_hdpe"] = textured("plastic", Color(0.075, 0.08, 0.085), 0.62, 0.0, 3.0)
+	mats["M_hdpe_blue"] = textured("plastic", Color(0.16, 0.27, 0.4), 0.55, 0.0, 3.0)
+	mats["M_evac_box"] = textured("paint", Color(0.16, 0.19, 0.18), 0.5, 0.3, 1.6)
+	mats["M_pipe_steel"] = textured("metal", Color(0.5, 0.51, 0.5), 0.5, 0.7, 2.0)
+	var lbl := _print_mat("labels", 0.55)
+	lbl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mats["M_labels"] = lbl
+
+
+## Impreso con UV propios (marcas del carton, rotulo del tambor): recorte alfa, sin sombra propia.
+func _print_mat(tex: String, rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _tex(tex)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.35
+	m.roughness = rough
+	return m
+
+
+func has(name: String) -> bool:
+	return lib.has(name)
+
+
+## Duplica el objeto 'name'. over: {"M_frio": material} reemplaza una familia solo en esta instancia.
+func spawn(name: String, parent: Node, pos: Vector3, rot_y := 0.0, over := {}, scale := Vector3.ONE) -> Node3D:
+	var src: Node3D = lib[name]
+	var n := src.duplicate() as Node3D
+	n.transform = Transform3D(Basis(Vector3.UP, rot_y) * Basis.from_scale(scale), pos)
+	n.set_meta("prop", name)
+	parent.add_child(n)
+	apply_mats(n, over)
+	return n
+
+
+func apply_mats(n: Node, over := {}) -> void:
+	var list: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		list.append(n)
+	for mi: MeshInstance3D in list:
+		var mesh := mi.mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var sm := mesh.surface_get_material(i)
+			if sm == null:
+				continue
+			var key := sm.resource_name
+			var m = over.get(key, mats.get(key))
+			if m != null:
+				mi.set_surface_override_material(i, m)
+
+
+## Rotulo de inventario pegado al pecho de un robot: placa de papel del tamano justo del texto (antes el
+## texto era mas ancho que la placa y quedaba flotando a los lados). 'at' = centro de la placa.
+func chest_tag(body: Node3D, text: String, at: Vector3, max_w := 0.15) -> void:
+	var tag := Label3D.new()
+	tag.text = text
+	tag.font_size = 48
+	tag.outline_size = 0
+	tag.modulate = Color(0.12, 0.1, 0.08)
+	tag.shaded = true
+	tag.double_sided = false
+	tag.line_spacing = -6
+	var f: Font = tag.font if tag.font != null else ThemeDB.fallback_font
+	var sz := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 48, -1, TextServer.BREAK_MANDATORY)
+	sz.y += tag.line_spacing * (text.count("\n"))
+	tag.pixel_size = max_w * 0.8 / maxf(1.0, sz.x)      # Label3D dibuja algo mas ancho que la medida de la fuente
+	tag.position = at + Vector3(0, 0, 0.0035)
+	body.add_child(tag)
+	var plate := MeshInstance3D.new()
+	var pb := BoxMesh.new()
+	pb.size = Vector3(max_w, sz.y * tag.pixel_size * 1.1 + 0.014, 0.003)
+	plate.mesh = pb
+	plate.material_override = mats["M_paper"]
+	plate.position = at
+	body.add_child(plate)
+
+
+## Pieza movil (puerta, cajon, tapa) dentro de un objeto instanciado.
+func part(n: Node3D, child: String) -> Node3D:
+	for ch in n.get_children():
+		if String(ch.name).ends_with("__" + child):
+			return ch
+	return null
+
+
+## Caja envolvente local de un objeto (incluye hijos) para colisiones.
+func aabb_of(name: String) -> AABB:
+	var src: Node3D = lib[name]
+	var box := AABB()
+	var first := true
+	var list: Array = src.find_children("*", "MeshInstance3D", true, false)
+	if src is MeshInstance3D:
+		list.append(src)
+	for mi: MeshInstance3D in list:
+		var xf := Transform3D.IDENTITY
+		var p: Node = mi
+		while p != src and p != null:
+			xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		var b: AABB = xf * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+## Muchas copias estaticas de un objeto en una sola MultiMesh (una llamada de dibujo por superficie).
+## Solo para objetos sin piezas moviles. xforms: Array[Transform3D] en coordenadas del padre.
+var multi_cache := {}
+
+
+func multi(name: String, parent: Node, xforms: Array, over := {}, shadows := true) -> MultiMeshInstance3D:
+	var src: MeshInstance3D = lib[name]
+	var ck := name + "|" + str(over.hash())
+	var mesh: Mesh = multi_cache.get(ck)          # la misma malla se comparte entre trozos del nivel
+	if mesh == null:
+		mesh = src.mesh.duplicate()
+		for i in mesh.get_surface_count():
+			var sm := mesh.surface_get_material(i)
+			if sm != null:
+				var m = over.get(sm.resource_name, mats.get(sm.resource_name))
+				if m != null:
+					mesh.surface_set_material(i, m)
+		multi_cache[ck] = mesh
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	if not shadows:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi

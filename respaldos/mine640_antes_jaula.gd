@@ -1,0 +1,2153 @@
+extends "res://game/base.gd"
+## NIVEL -640 (rework 2026-11-16). Faena moderna de Berilios-Z: galerias de hormigon proyectado con malla y
+## pernos, servicios que vienen de algun lado y van a otro (ventilacion, aire, agua, energia), y salas con
+## funcion: estacion del pique, taller, comedor con la gruta de Santa Barbara, cruce 4, camara refugio,
+## subestacion, ventilador principal, sumidero, container de geologia, polvorin y la galeria 7 hasta la frente.
+## Detras de la frente, una grieta que solo se abre con la picota y se pasa agachado.
+##
+## El nivel llega SIN ENERGIA: solo luces de emergencia a bateria y la lampara del casco. Reponer el
+## alimentador en la subestacion (empalme + cizalla para el candado de Litvak) prende el nivel por tramos,
+## arranca el ventilador y abre la puerta de ventilacion de la galeria 7.
+##
+## Momentos de tension sin monstruo (pedido del usuario): la jaula cruje, golpes en la camara refugio que se
+## callan cuando uno se acerca, una radio que habla sola, pasos que repiten los tuyos, un casco que se cae,
+## algo que chapotea en el sumidero, las luces que se cortan un momento en el cruce y la lampara de un casco
+## tirado que se apaga justo al llegar.
+
+const CELL := 3.0
+const PAPER_FONTS := {"mano": "res://fonts/Caveat.ttf", "apuro": "res://fonts/ReenieBeanie.ttf",
+		"maquina": "res://fonts/SpecialElite.ttf", "impreso": "res://fonts/CourierPrime.ttf"}
+
+var power := false
+var plights: Array = []           # [luz, energia, z del tramo] que dependen del alimentador
+var lamp_mat: StandardMaterial3D  # material emisivo compartido de las luminarias de red
+var emerg_mat: StandardMaterial3D
+var emerg: Array = []             # [luz, energia]
+var g7_door: Node3D
+var g7_col: CollisionShape3D
+var fan_rotor: Node3D
+var fan_snd: AudioStreamPlayer3D
+var fan_speed := 0.0
+var cage_light: OmniLight3D
+var cage_node: Node3D
+var phone_node: Node3D
+var phone_ring: AudioStreamPlayer3D
+var radio_node: Node3D
+var refuge_door: Node3D
+var lamps_floor: Array = []       # [nodo casco, luz, encendida]
+var plug_rocks: Array = []
+var plug_c := Vector3.ZERO
+var plug_open := false
+var crawl_fall := false
+var crawl_body: StaticBody3D
+var steam_cup: GPUParticles3D
+var falling_helmet: RigidBody3D
+var ev := {}                       # eventos ya disparados
+var echo_t := 0.0
+var echo_left := 0.0
+var echo_last := Vector3.ZERO
+var flick_t := 0.0
+var crystal_mat: StandardMaterial3D
+var crystal_lights: Array = []
+var breath: GPUParticles3D
+var t_acc := 0.0
+var world_ref
+var knock_snd: AudioStreamPlayer3D
+var cav_led: SpotLight3D
+
+
+func cc(cx: float, cz: float) -> Vector3:
+	return Vector3(cx * CELL, 0, cz * CELL)
+
+
+func onf(p: Vector3) -> Vector3:
+	return Vector3(p.x, level.floor_y(p.x, p.z), p.z)
+
+
+## Techo real sobre (x, z): rayo hacia arriba contra la malla de roca (surf(x, z, 1) no coincide en planta con
+## el punto deformado y en bovedas erraba decimetros: luces y vigas quedaban enterradas).
+func ceil_at(x: float, z: float) -> float:
+	var fy: float = level.floor_y(x, z)
+	var hit = level.rock_hit(Vector3(x, fy + 1.0, z), Vector3(x, fy + 9.0, z))
+	if hit == null:
+		return level.surf(x, z, 1.0).y
+	return (hit as Vector3).y
+
+
+## Muro mas cercano desde p en la direccion dir: rayo contra la malla real de roca a la altura h sobre el piso
+## (la ocupacion de la grilla no conoce el relieve y en salas anchas erraba hasta 1.5 m). Devuelve y = p.y.
+func wall_at(p: Vector3, dir: Vector3, margin := 0.3, h := 1.4) -> Vector3:
+	var fy: float = level.floor_y(p.x, p.z)
+	var a := Vector3(p.x, fy + h, p.z)
+	var hit = level.rock_hit(a, a + dir * 14.0)
+	if hit == null:
+		var q := p
+		for i in 120:
+			if level.occ_at(q.x, q.z) < 0.5:
+				break
+			q += dir * 0.05
+		return q - dir * margin
+	var hp: Vector3 = hit
+	return Vector3(hp.x, p.y, hp.z) - dir * margin
+
+
+## Modelos del rework con el frente en -Y de Blender (+Z en Godot): se giran media vuelta para que el giro
+## pedido sea el mismo convenio que el resto de la utileria (frente -Z).
+const FRONT_FLIP := ["scoop", "ventilador", "bomba", "refugio_cont", "container_geo", "gruta", "caja_negra", "caja_brlz", "caja_explosivos",
+		"telefono_emergencia", "estante_autorrescatador", "gabinete_incendio", "camilla", "botiquin", "transformador", "pizarra", "sensor_gas", "autorrescatador"]
+
+
+func _sp(name: String, pos: Vector3, rot_y := 0.0, solid := false, over := {}) -> Node3D:
+	if name in FRONT_FLIP:
+		rot_y += PI
+	if P.has(name):
+		return spawn(name, pos, rot_y, solid, over)
+	push_warning("mine640: falta el prop " + name)
+	var n := Node3D.new()
+	n.position = pos
+	add_child(n)
+	return n
+
+
+# ------------------------------------------------------------------ CONSTRUCCION
+func build(lv) -> void:
+	level = lv
+	P = lv.props
+	rng.seed = 6402
+	noise.seed = 64
+	noise.frequency = 0.9
+	body = StaticBody3D.new()
+	add_child(body)
+	M = {
+		"shot": P.textured("shotcrete", Color(1, 1, 1), 0.92, 0.0, 0.5, true, true),
+		"shot_new": P.textured("shotcrete", Color(1.12, 1.1, 1.06), 0.9, 0.0, 0.5, true, true),
+		"rock": P.textured("rock", Color(1, 1, 1), 0.92, 0.0, 0.3, true, true),
+		"trim": P.paint(Color("252C2C")),
+		"beam": P.paint(Color("67848C"), 0.5, 1.4),
+		"pipe_water": P.paint(Color(0.2, 0.32, 0.46), 0.45),
+		"pipe_air": P.paint(Color("C99B50"), 0.45),
+		"amber": P.flat(Color(0.95, 0.6, 0.15), 0.3, 3.0),
+		"paper": P.textured("cardboard", Color(1.35, 1.3, 1.2), 0.95, 0.0, 6.0, false),
+	}
+	lamp_mat = P.flat(Color(0.95, 0.96, 1.0), 0.3, 0.0)
+	emerg_mat = P.flat(Color(1.0, 0.62, 0.25), 0.3, 2.2)
+	crystal_mat = StandardMaterial3D.new()
+	# berilo rojo: cristal oscuro, muy brillante, con un fulgor interno tenue (no pintura plana)
+	crystal_mat.albedo_color = Color(0.2, 0.015, 0.03)
+	crystal_mat.roughness = 0.04
+	crystal_mat.metallic = 0.35
+	crystal_mat.metallic_specular = 0.9
+	crystal_mat.emission_enabled = true
+	crystal_mat.emission = Color(0.7, 0.04, 0.06)
+	crystal_mat.emission_energy_multiplier = 0.3
+	crystal_mat.rim_enabled = true
+	crystal_mat.rim = 0.8
+	crystal_mat.rim_tint = 0.8
+	crystal_mat.clearcoat_enabled = true
+	crystal_mat.clearcoat = 1.0
+	_services()
+	_station()
+	_taller()
+	_comedor()
+	_cruce()
+	_refugio()
+	_subestacion()
+	_ventilacion()
+	_sumidero()
+	_geologia()
+	_polvorin()
+	_galeria7()
+	_caverna()
+	_frente()
+	_grieta()
+	_sounds640()
+	_extras()
+	_polyhaven()
+	for k in bt:
+		P.multi(String(k).split("|")[0], self, bt[k][0], bt[k][1])
+
+
+# ------------------------------------------------------------------ SERVICIOS DE GALERIA
+## Tramos rectos de galeria: [desde, hasta] en metros sobre el eje (x fijo o z fijo).
+## Cada tramo lleva: ducto de ventilacion colgado al centro-oeste, canerias de aire (amarilla) y agua (azul)
+## en mensulas del muro este, cable de poder en colgadores, luminarias LED de red cada 9 m (sin energia al
+## llegar), luces de emergencia a bateria cada ~18 m, huellas de scoop y la cuneta de drenaje.
+func _services() -> void:
+	# galeria de transporte: eje x = 81, de la estacion (z 34.5) al fondo (z 112)
+	_run_z(81.0, 34.5, 112.5, true)
+	# estocadas y galerias secundarias (eje x)
+	_run_x(42.0, 82.5, 91.5, false)
+	_run_x(51.0, 70.5, 79.5, false)
+	_run_x(69.0, 67.5, 76.5, false)
+	_run_x(69.0, 85.5, 94.5, false)
+	_run_x(69.0, 106.5, 124.5, true)
+	_run_x(87.0, 70.5, 79.5, false)
+	_run_x(111.0, 67.5, 79.5, false)
+	# ductos de ventilacion: del ventilador principal (x 117) por la galeria de ventilacion, la subestacion y
+	# el cruce, y despues por toda la galeria de transporte (el aire fresco va hacia las frentes)
+	for seg in [[Vector3(117, 0, 69.6), Vector3(107, 0, 69.6)], [Vector3(94, 0, 69.6), Vector3(85, 0, 69.6)]]:
+		_duct(seg[0], seg[1])
+
+
+func _run_z(x: float, za: float, zb: float, main: bool) -> void:
+	_run(Vector3(x, 0, za), Vector3(0, 0, 1), zb - za, Vector3.RIGHT, main)
+
+
+func _run_x(z: float, xa: float, xb: float, main: bool) -> void:
+	_run(Vector3(xa, 0, z), Vector3(1, 0, 0), xb - xa, Vector3.BACK, main)
+
+
+## Tramo de servicios a lo largo de 'dir' desde a. Las canerias siguen el muro REAL (rayos contra la malla de
+## roca cada 1.5 m): cada punto queda a 12 cm del shotcrete, justo el largo de la mensula, asi nunca atraviesan
+## la roca ni quedan colgando lejos del muro. Donde el muro se abre (estocada, cruce) suben con una bajada
+## vertical y cruzan colgadas del techo. El tubo es una polilinea continua (sin escalones entre celdas).
+func _run(a: Vector3, dir: Vector3, length: float, side: Vector3, main: bool) -> void:
+	var yaw := 0.0 if dir.x != 0.0 else PI * 0.5
+	var pipe_y := {"air": 1.45, "water": 1.05}
+	var high_y := {"air": 3.0, "water": 2.82}
+	var n := int(round(length / CELL))
+	var op := []
+	for i in n:
+		var cc0 := a + dir * (i * CELL + CELL * 0.5)
+		var cell: Vector2i = level.cell_of(cc0)
+		op.append(level.is_open(cell.x + int(side.x), cell.y + int(side.z)))
+	var brk_rot := atan2(side.x, side.z) + PI
+	for key in ["air", "water"]:
+		var over := {"M_steel": M["pipe_air"] if key == "air" else M["pipe_water"]}
+		var pts := []                     # polilinea del tubo
+		var off := 1.12
+		for k in 2 * n + 1:
+			var ax := a + dir * (k * CELL * 0.5)
+			var fy: float = level.floor_y(ax.x, ax.z)
+			var o_here: bool
+			var trans := false
+			if k % 2 == 1:
+				o_here = op[(k - 1) / 2]
+			else:
+				var l: bool = op[maxi(k / 2 - 1, 0)]
+				var r: bool = op[mini(k / 2, n - 1)]
+				o_here = l and r
+				trans = l != r
+			if not o_here:
+				# punto en muro: a 12 cm del shotcrete (mensula), medido en el lado cerrado si es transicion
+				var mp := ax
+				if trans:
+					var closed_fwd: bool = not op[mini(k / 2, n - 1)]
+					mp = ax + dir * (0.35 if closed_fwd else -0.35)
+				var lo := fy + float(pipe_y[key])
+				var d_lo := _side_d(mp, lo, side)
+				if d_lo < 2.4:
+					off = clampf(d_lo - 0.12, 0.6, 2.2)
+				if trans:
+					var hi := minf(fy + float(high_y[key]), ceil_at(ax.x + side.x * off, ax.z + side.z * off) - 0.3)
+					var d_hi := _side_d(mp, hi, side)
+					if d_hi < 2.4:
+						off = minf(off, clampf(d_hi - 0.14, 0.5, 2.2))
+						hi = minf(hi, ceil_at(ax.x + side.x * off, ax.z + side.z * off) - 0.3)
+					var p_lo := ax + side * off + Vector3(0, lo, 0)
+					var p_hi := ax + side * off + Vector3(0, hi, 0)
+					var from_open: bool = op[maxi(k / 2 - 1, 0)]
+					if from_open:
+						pts.append(p_hi)
+						pts.append(p_lo)
+					else:
+						pts.append(p_lo)
+						pts.append(p_hi)
+					_batch("mensula", Transform3D(Basis(Vector3.UP, brk_rot), p_lo + side * 0.115))
+				else:
+					var pp := ax + side * off + Vector3(0, lo, 0)
+					pts.append(pp)
+					if k > 0 and k < 2 * n:
+						_batch("mensula", Transform3D(Basis(Vector3.UP, brk_rot), pp + side * 0.115))
+			else:
+				# cruce colgado del techo, con su tirante; recto en todo el cruce (la altura mas baja del tramo)
+				var hp := ax + side * off
+				var top := ceil_at(hp.x, hp.z)
+				var y := minf(fy + float(high_y[key]), top - 0.3)
+				var kk := k + 1
+				while kk <= 2 * n:
+					var ok: bool = op[(kk - 1) / 2] if kk % 2 == 1 else (op[maxi(kk / 2 - 1, 0)] and op[mini(kk / 2, n - 1)])
+					var axk := a + dir * (kk * CELL * 0.5) + side * off
+					var tk := ceil_at(axk.x, axk.z)
+					y = minf(y, minf(level.floor_y(axk.x, axk.z) + float(high_y[key]), tk - 0.3))
+					if not ok:
+						break
+					kk += 1
+				if pts.size() > 0 and (pts[pts.size() - 1] as Vector3).y > fy + 2.0:
+					y = minf(y, (pts[pts.size() - 1] as Vector3).y)
+				var pp := Vector3(hp.x, y, hp.z)
+				pts.append(pp)
+				_flat_box(Vector3(0.012, maxf(0.05, top - y + 0.05), 0.012), pp + Vector3(0, (top - y) * 0.5, 0), P.mats["M_galv"])
+		# extremos: la caneria dobla y entra a la roca por un pasamuro (sondaje) con su collarin; si el extremo
+		# queda en el cruce alto, sube y entra al techo. Nunca termina cortada en el aire.
+		for e in [0, 1]:
+			var ep: Vector3 = pts[0] if e == 0 else pts[pts.size() - 1]
+			var dd := _side_d(ep, ep.y, side)
+			var into: Vector3
+			var coll: Transform3D
+			if dd < 2.5:
+				into = ep + side * (dd + 0.25)
+				coll = Transform3D(Basis(Vector3.UP, atan2(-side.z, side.x)), ep + side * (dd - 0.015))
+			else:
+				var top := ceil_at(ep.x, ep.z)
+				into = Vector3(ep.x, top + 0.25, ep.z)
+				coll = Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(ep.x, top - 0.015, ep.z))
+			if e == 0:
+				pts.push_front(into)
+			else:
+				pts.append(into)
+			_batch("tapon", coll)
+		for j in pts.size() - 1:
+			var pa: Vector3 = pts[j]
+			var pb: Vector3 = pts[j + 1]
+			if pa.distance_to(pb) < 0.02:
+				continue
+			_batch("tubo", _seg_xf(pa, pb, side), over, key)
+	for i in n:
+		var c := a + dir * (i * CELL + CELL * 0.5)
+		var fy: float = level.floor_y(c.x, c.z)
+		var cy := ceil_at(c.x, c.z)
+		var cell: Vector2i = level.cell_of(c)
+		var open_side: bool = op[i]
+		# ducto flexible al otro lado, colgado de cadenas, sin tocar la boveda
+		if main or dir.z != 0.0:
+			var dy := minf(cy - 0.75, fy + 3.25)
+			var dl := _side_d(c, dy, -side)
+			var lat := minf(0.75, dl - 0.34) if dl < 3.0 else 0.75
+			var dp := c - side * lat
+			dy = minf(dy, ceil_at(dp.x, dp.z) - 0.42)
+			dp.y = dy
+			_batch("ducto_flex", Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(CELL, 1, 1)), dp))
+			for k in [-0.75, 0.75]:
+				_batch("fleje", Transform3D(Basis(Vector3.UP, yaw), dp + dir * k))
+		# cable de poder: sigue al muro (6 cm del shotcrete) o cruza en catenaria alta
+		var ends := []
+		for e in [-0.5, 0.5]:
+			var bp: Vector3 = c + dir * (CELL * float(e))
+			var bfy: float = level.floor_y(bp.x, bp.z)
+			var cyb := ceil_at(bp.x, bp.z)
+			var ch := minf(bfy + (3.3 if open_side else 2.35), cyb - 0.2)
+			var dc := _side_d(bp - dir * (0.3 * signf(float(e))), ch, side)
+			var lat := clampf(dc - 0.06, 0.6, 2.2) if dc < 2.4 else 1.2
+			ends.append(bp + side * lat + Vector3(0, ch, 0))
+		level._cable(ends[0], ends[1])
+		if not open_side:
+			var mid: Vector3 = (ends[0] + ends[1]) * 0.5
+			_batch("colgador", Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1, 0.5, 1)), mid + Vector3(0, 0.12, 0)))
+		# luminaria de red cada 9 m (al centro, colgada del techo) y de emergencia cada 18 m (muro opuesto)
+		if i % 3 == 1:
+			_net_light(Vector3(c.x, cy - 0.45, c.z) - side * 0.2, cy, dir.z != 0.0)
+		if i % 6 == 4 and not level.is_open(cell.x - int(side.x), cell.y - int(side.z)):
+			_emergency(wall_at(c, -side, 0.12, 2.15) + Vector3(0, fy + 2.15, 0), atan2(side.x, side.z))
+		# huellas de scoop y cuneta de drenaje
+		_decal("decal_huellas", Vector3(c.x, fy, c.z), Vector3(CELL + 0.2, 0.6, 1.1), Vector3(0, yaw, 0), 0.85 if main else 0.6)
+		if main:
+			var dw := wall_at(c, -side, 0.35, 0.3)
+			_decal("decal_humedad", Vector3(dw.x, fy, dw.z), Vector3(0.45, 0.5, CELL + 0.2) if dir.z != 0.0 else Vector3(CELL + 0.2, 0.5, 0.45), Vector3.ZERO, 0.7, Color(0.6, 0.55, 0.5))
+
+
+## Distancia horizontal desde el eje (p a la altura y) hasta la roca en direccion d; 9 si no hay roca cerca.
+func _side_d(p: Vector3, y: float, d: Vector3) -> float:
+	var a0 := Vector3(p.x, y, p.z)
+	var hit = level.rock_hit(a0, a0 + d * 6.0)
+	if hit == null:
+		return 9.0
+	return a0.distance_to(hit)
+
+
+## Transformacion de un tramo de tubo (modelo de 1 m en X) que va de pa a pb.
+func _seg_xf(pa: Vector3, pb: Vector3, side: Vector3) -> Transform3D:
+	var v := pb - pa
+	var L := v.length()
+	var x := v / L
+	var up := Vector3.UP if absf(x.y) < 0.9 else side
+	var z := x.cross(up).normalized()
+	var y := z.cross(x).normalized()
+	return Transform3D(Basis(x * L, y, z), (pa + pb) * 0.5)
+
+
+func _duct(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var L := d.length()
+	var n := int(ceil(L / CELL))
+	for k in n:
+		var p := a.lerp(b, (k + 0.5) / n)
+		var cy := ceil_at(p.x, p.z)
+		var fy: float = level.floor_y(p.x, p.z)
+		var y := minf(cy - 0.75, fy + 3.25)
+		_batch("ducto_flex", Transform3D(Basis.from_scale(Vector3(L / n, 1, 1)), Vector3(p.x, y, p.z)))
+
+
+## Luminaria LED de red: cuelga de dos cadenas a pernos del techo; sin energia queda apagada.
+func _net_light(p: Vector3, cy: float, along_z: bool) -> void:
+	var n := _sp("luz_lineal", p, PI * 0.5 if along_z else 0.0, false, {"M_light_cool": lamp_mat})
+	for s in [-0.45, 0.45]:
+		var off := Vector3(0, 0, s) if along_z else Vector3(s, 0, 0)
+		_flat_box(Vector3(0.012, cy - p.y, 0.012), p + off + Vector3(0, (cy - p.y) * 0.5, 0), P.mats["M_galv"])
+	var sl := SpotLight3D.new()
+	sl.light_color = Color(0.93, 0.95, 1.0)
+	sl.light_energy = 2.6
+	sl.spot_range = 11.0
+	sl.spot_angle = 72.0
+	sl.spot_attenuation = 0.85
+	sl.shadow_enabled = plights.size() % 3 == 0
+	sl.distance_fade_enabled = true
+	sl.distance_fade_begin = 26.0
+	sl.distance_fade_shadow = 14.0
+	sl.rotation.x = -PI * 0.5
+	sl.position = p + Vector3(0, -0.08, 0)
+	sl.visible = false
+	add_child(sl)
+	plights.append([sl, 2.6, p])
+	var _u = n
+
+
+## Luz de emergencia a bateria: tortuga ambar en el muro, tenue; una de cada tantas parpadea o esta muerta.
+func _emergency(p: Vector3, rot: float) -> void:
+	_sp("luz_tortuga", p, rot, false, {"M_light_warm": emerg_mat})
+	var r := rng.randf()
+	if r < 0.12:
+		return                                  # bateria agotada
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.55, 0.22)
+	l.light_energy = 0.55
+	l.omni_range = 7.0
+	l.omni_attenuation = 1.6
+	l.shadow_enabled = false
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 30.0
+	l.position = p + Vector3(-sin(rot), -0.1, -cos(rot)) * 0.2
+	add_child(l)
+	emerg.append([l, 0.55, 1 if r > 0.85 else 0, rng.randf() * 10.0])
+
+
+# ------------------------------------------------------------------ NOTAS
+## Nota de papel apoyada o clavada: hoja con textura de papel y el texto en tinta (Label3D minusculo) +
+## interaccion que abre la hoja en grande (ui.gd, ui_mode "note").
+func note(pos: Vector3, rot: Vector3, title: String, text: String, style := "mano", paper := "papel_rayas", size := Vector2(0.21, 0.27)) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation = rot
+	add_child(root)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://textures/notes/%s.png" % paper)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.4
+	m.roughness = 0.92
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# hoja apenas curvada (no es una lamina plana perfecta)
+	var pm := PlaneMesh.new()
+	pm.size = size
+	pm.subdivide_width = 4
+	pm.subdivide_depth = 4
+	var st := SurfaceTool.new()
+	st.create_from(pm, 0)
+	var arr := st.commit_to_arrays()
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in vs.size():
+		var v := vs[i]
+		v.y += (v.x / size.x) * (v.x / size.x) * 0.012 + sin(v.z * 20.0) * 0.0015
+		vs[i] = v
+	arr[Mesh.ARRAY_VERTEX] = vs
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.mesh = am
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	# tinta: el comienzo del texto, chico (se lee de cerca)
+	var ink := Label3D.new()
+	ink.text = _wrap(text.substr(0, 260), 34)
+	ink.font = load(PAPER_FONTS.get(style, PAPER_FONTS["mano"]))
+	ink.font_size = 48
+	ink.pixel_size = size.x / 1500.0
+	ink.modulate = Color(0.12, 0.16, 0.32) if style in ["mano", "apuro"] else Color(0.1, 0.1, 0.1)
+	ink.shaded = true
+	ink.double_sided = false
+	ink.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	ink.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	ink.rotation = Vector3(-PI * 0.5, 0, 0)
+	ink.position = Vector3(-size.x * 0.4, 0.003, -size.y * 0.32)
+	ink.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	root.add_child(ink)
+	var sb := _inter(root, Vector3(size.x + 0.06, 0.06, size.y + 0.06), Vector3.ZERO,
+			{"kind": "note", "name": "Leer: " + title, "title": title, "text": text, "style": style, "paper": paper}, false)
+	sb.set_meta("outline_node", mi)
+	return root
+
+
+func _wrap(s: String, w: int) -> String:
+	var out := ""
+	for para in s.split("\n"):
+		var line := ""
+		for word in para.split(" "):
+			if line.length() + word.length() + 1 > w:
+				out += line + "\n"
+				line = word
+			else:
+				line = word if line == "" else line + " " + word
+		out += line + "\n"
+	return out
+
+
+## Hoja clavada al muro con un clip o una chinche (rot_y = hacia donde mira la hoja).
+func wall_note(pos: Vector3, rot_y: float, title: String, text: String, style := "mano", paper := "papel_rayas") -> Node3D:
+	var n := note(pos, Vector3(PI * 0.5, rot_y, 0), title, text, style, paper)
+	n.set_meta("wallnote", true)
+	n.rotation = Vector3.ZERO
+	n.rotation_order = EULER_ORDER_YXZ
+	n.rotation = Vector3(PI * 0.5, rot_y, rng.randf_range(-0.05, 0.05))
+	var pin := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.008
+	sm.height = 0.012
+	pin.mesh = sm
+	pin.material_override = P.mats["M_plastic_red"]
+	pin.position = Vector3(0, 0.006, -0.11)
+	n.add_child(pin)
+	return n
+
+
+# ------------------------------------------------------------------ ESTACION DEL PIQUE
+func _station() -> void:
+	var c := Vector3(81, 0, 30)
+	var fy: float = level.floor_y(c.x, c.z)
+	# jaula 1 detenida: estructura de vigas contra el muro norte, malla, piso de plancha y su reja
+	var jz := wall_at(c, Vector3.FORWARD, 0.05).z
+	var cage := Node3D.new()
+	cage.position = Vector3(81, fy, jz + 1.15)
+	add_child(cage)
+	cage_node = cage
+	print("JAULA jz=", jz, " fy=", fy, " ceil=", ceil_at(81, jz + 1.15), " ceilW=", ceil_at(79.5, jz + 1.15), " ceilE=", ceil_at(82.5, jz + 1.15), " ceilS=", ceil_at(81, jz + 2.6), " lvl=", level.ceil_y(81, jz + 1.15))
+	var steel: Material = P.mats["M_steel_dark"]
+	var galv: Material = P.mats["M_galv"]
+	for sx in [-1.1, 1.1]:
+		for sz in [-1.0, 1.0]:
+			_sbox_c(cage, Vector3(0.1, 2.9, 0.1), Vector3(sx, 1.45, sz), steel)
+	_sbox_c(cage, Vector3(2.3, 0.08, 2.1), Vector3(0, 0.04, 0), P.mats["M_steel"])
+	_sbox_c(cage, Vector3(2.3, 0.12, 2.1), Vector3(0, 2.9, 0), steel)
+	for sx in [-1.1, 1.1]:
+		var mesh_side := _quad_mesh(Vector3(sx, 0.1, -1.0), Vector3(0, 0, 2.0), Vector3(0, 2.7, 0), 1, 1, M_malla())
+		mesh_side.reparent(cage, false)
+	var back := _quad_mesh(Vector3(-1.1, 0.1, -1.0), Vector3(2.2, 0, 0), Vector3(0, 2.7, 0), 1, 1, M_malla())
+	back.reparent(cage, false)
+	var gate := _sp("reja", Vector3(81, fy, jz + 2.2), PI)
+	var _g = gate
+	_col_box(Vector3(2.4, 2.9, 2.2), Vector3(81, fy + 1.45, jz + 1.15))
+	# guias y cables de la jaula que suben por el pique (se pierden en la oscuridad)
+	for sx in [-0.7, 0.7]:
+		_flat_box(Vector3(0.03, 6.0, 0.03), Vector3(81 + sx, fy + 5.9, jz + 1.15), galv)
+	cage_light = OmniLight3D.new()
+	cage_light.light_color = Color(1.0, 0.8, 0.55)
+	cage_light.light_energy = 0.9
+	cage_light.omni_range = 4.0
+	cage_light.position = Vector3(81, fy + 2.6, jz + 1.15)
+	add_child(cage_light)
+	_sp("luz_tortuga", Vector3(81, fy + 2.75, jz + 0.3), PI, false, {"M_light_warm": emerg_mat})
+	level._sign("JAULA 1  ·  NIVEL -640", Vector3(81, fy + 3.25, jz + 2.25), 0.0, Color(0.92, 0.8, 0.45), 64, 0.0016)
+	# puesto del senalero: telefono del pique, tablero de senales y el registro en el portapapeles
+	var wx := wall_at(c + Vector3(0, 0, -2.0), Vector3.LEFT, 0.12).x
+	phone_node = _sp("telefono_emergencia", Vector3(wx, fy + 1.15, 28.0), -PI * 0.5)
+	_inter(phone_node, Vector3(0.6, 0.8, 0.4), Vector3(0, 0.3, 0), {"kind": "phone", "name": "Usar el teléfono del pique"}, false)
+	level._poster("poster_telefono", Vector3(wx + 0.02, fy + 1.55, 29.1), PI * 0.5, Vector2(0.3, 0.4))
+	_sp("tablero_ventilacion", Vector3(wx, fy + 1.3, 31.0), -PI * 0.5)
+	wall_note(Vector3(wx + 0.03, fy + 1.45, 31.85), PI * 0.5, "Registro de la jaula 1", "REGISTRO DE LA JAULA 1 · NIVEL -640\n\n22:00  Baja el turno C completo: Galen, Opalinski, Talbot, Kobel, Paz, Litvak. Baja PERFO-2.\n22:40  Baja una caja sellada para geología, firmada por Cinabar.\n01:15  Sube vacía para el cambio de baterías.\n03:14  Alarma. Jaula detenida en el -640 con la reja cerrada.\n\nNadie anotó la subida del turno.", "impreso", "papel_form")
+	# estante de autorrescatadores, extintor, gabinete de incendio, plano de evacuacion y senal del nivel
+	var ex := wall_at(c, Vector3.RIGHT, 0.2).x
+	_sp("estante_autorrescatador", Vector3(ex, fy, 28.2), PI * 0.5, true)
+	_sp("extintor", Vector3(ex + 0.05, fy + 0.9, 30.5), PI * 0.5)
+	_sp("gabinete_incendio", Vector3(ex, fy + 0.6, 32.0), PI * 0.5)
+	level._poster("poster_evac640", Vector3(ex - 0.02, fy + 1.6, 30.1), -PI * 0.5, Vector2(0.88, 0.69))
+	level._poster("poster_casco640", Vector3(wx + 0.02, fy + 1.6, 33.0), PI * 0.5, Vector2(0.3, 0.4))
+	level._sign("NIVEL -640\nGALERÍA DE TRANSPORTE  ↓", Vector3(81, fy + 3.0, 34.0), PI, Color(0.92, 0.8, 0.45), 96, 0.0011, true, "wall")
+	# carga en tarima a la espera de subir, tambores y una banca
+	_sp("banca", onf(Vector3(84.2, 0, 32.8)), 0.0, true)
+	for k in 3:
+		_sp("caja_carton", onf(Vector3(76.4 + k * 0.62, 0, 26.9)) + Vector3(0, 0.14, 0), rng.randf_range(-0.1, 0.1))
+	level._barrel(Vector3(76.0, 0, 32.6))
+	level._barrel(Vector3(76.6, 0, 33.2))
+	_decal("decal_aceite", onf(Vector3(80.0, 0, 31.0)), Vector3(1.2, 0.5, 0.9), Vector3(0, 0.5, 0), 0.7)
+	# luces de emergencia de la estacion
+	_emergency(Vector3(wx + 0.1, fy + 2.6, 33.0), -PI * 0.5)
+	_emergency(Vector3(ex - 0.1, fy + 2.6, 27.5), PI * 0.5)
+	_net_light(Vector3(79.0, ceil_at(79, 30) - 0.5, 30.0), ceil_at(79, 30), true)
+	_net_light(Vector3(84.0, ceil_at(84, 30) - 0.5, 30.0), ceil_at(84, 30), true)
+
+
+func M_malla() -> StandardMaterial3D:
+	if not M.has("malla"):
+		var malla := StandardMaterial3D.new()
+		malla.albedo_texture = load("res://textures/env/malla.png")
+		malla.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		malla.alpha_scissor_threshold = 0.5
+		malla.uv1_triplanar = true
+		malla.uv1_world_triplanar = true
+		malla.metallic = 0.6
+		malla.roughness = 0.5
+		malla.cull_mode = BaseMaterial3D.CULL_DISABLED
+		M["malla"] = malla
+	return M["malla"]
+
+
+func _sbox_c(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+# ------------------------------------------------------------------ TALLER
+func _taller() -> void:
+	# sala x 91.5..106.5, z 34.5..49.5; entra por el oeste en z 42
+	var c := Vector3(99, 0, 42)
+	var fy: float = level.floor_y(c.x, c.z)
+	# scoop LHD en mantencion, con el balde apoyado en el piso y un tambor de aceite al lado
+	# pintura gastada real (ambientCG PaintedMetal001) con barro abajo y polvo arriba
+	var spm := ShaderMaterial.new()
+	spm.shader = load("res://game/scoop_paint.gdshader")
+	spm.set_shader_parameter("paint_tex", load("res://textures/env/scoop_paint.png"))
+	spm.set_shader_parameter("paint_n", load("res://textures/env/scoop_paint_n.png"))
+	spm.set_shader_parameter("paint_orm", load("res://textures/env/scoop_paint_orm.png"))
+	spm.set_shader_parameter("mud_tex", load("res://textures/env/mud.png"))
+	var scoop := _sp("scoop", onf(Vector3(100.5, 0, 38.6)), PI * 0.5 + 0.05, true, {"M_sodio": spm})
+	_dirty(scoop, Vector3(2.8, 1.1, 9.8), 0.55)
+	for sx in [-1.0, 1.0]:
+		var lb := _stencil("LHD-06", 120, Color(0.1, 0.09, 0.08))
+		scoop.add_child(lb)
+		lb.position = Vector3(sx * 1.08, 1.25, -2.3)
+		lb.rotation.y = sx * PI * 0.5
+	_decal("decal_aceite", onf(Vector3(100.0, 0, 39.2)), Vector3(2.4, 0.5, 1.8), Vector3(0, 0.3, 0), 0.85)
+	_decal("decal_huellas", onf(Vector3(95.5, 0, 38.8)), Vector3(6.0, 0.6, 1.3), Vector3.ZERO, 0.8)
+	level._barrel(Vector3(96.3, 0, 36.4))
+	# banco de trabajo contra el muro norte, panel de herramientas, la picota colgada y la cinta
+	var nz := wall_at(Vector3(99, 0, 40), Vector3.FORWARD, 0.4).z
+	var ws := onf(Vector3(97.0, 0, nz + 0.45))
+	_sp("banco_trabajo", ws, PI, true)
+	_sp("panel_herramientas", ws + Vector3(0, 1.1, -0.35), PI)
+	level._toolbox(ws + Vector3(0.55, 0.9, 0.0), PI + 0.2, ["cinta", "fusible"])
+	var pk: Node3D = level._old("picota_moderna", Vector3(95.6, 0, nz + 0.6), 0.0, Vector3(0, 0, PI * 0.47))
+	var sb: StaticBody3D = level._inter(pk.position - Vector3(0, 0.05, 0), Vector3(1.0, 0.3, 1.0), {"kind": "pick", "name": "picota"}, false)
+	sb.set_meta("outline_node", pk)
+	sb.set_meta("prop_node", pk)
+	# cizalla (napoleon) sobre el banco, para cortar candados
+	var cz := _sp("it_cizalla", ws + Vector3(-0.35, 0.92, 0.05), PI + 0.4)
+	_inter(cz, Vector3(0.6, 0.15, 0.25), Vector3(0, 0.05, 0), {"kind": "take", "item": "cizalla", "name": "Tomar la cizalla"}, false)
+	# casco que se cae del estante cuando uno entra (susto chico, nada mas)
+	var sh := onf(Vector3(103.6, 0, nz + 0.4))
+	for sx in [-0.45, 0.45]:
+		for sz in [-0.2, 0.2]:
+			_flat_box(Vector3(0.04, 1.8, 0.04), sh + Vector3(sx, 0.9, sz), P.mats["M_steel_dark"])
+	for sy in [0.12, 0.7, 1.28, 1.76]:
+		_flat_box(Vector3(0.94, 0.03, 0.48), sh + Vector3(0, sy, 0), P.mats["M_galv"])
+	_col_support(Vector3(0.95, 1.8, 0.5), sh + Vector3(0, 0.9, 0))
+	_sp("caja_carton", sh + Vector3(-0.15, 0.135, 0), 0.1)
+	_sp("bateria", sh + Vector3(0.2, 0.715, 0.05), 0.4)
+	_sp("maleta", sh + Vector3(0.0, 1.295, 0), 0.2)
+	# casco solo, en una repisa de esquina junto a la entrada del taller: se cae cuando uno lo mira (susto chico)
+	_corner_helmet()
+	# orden de trabajo del scoop en el tablero de corcho
+	wall_note(Vector3(99.4, fy + 1.5, nz + 0.05), 0.0, "Orden de trabajo del scoop", "ORDEN DE TRABAJO N° 4471\nEquipo: scoop LHD-06\nFalla: freno de estacionamiento se suelta solo.\n\nObs. del mecánico (A. Kobel): cambié el sensor y el relé. El freno quedó bien, pero la radio del equipo se llena de estática cada vez que paso por la galería 7, y la brújula del tablero apunta para la frente. Lo anoto para que no digan que no avisé.", "maquina", "papel_form")
+	level._poster("poster_brlz", Vector3(wall_at(c, Vector3.RIGHT, 0.08).x, fy + 1.7, 44.0), -PI * 0.5, Vector2(0.45, 0.6))
+	level._poster("poster_ruido", Vector3(wall_at(c, Vector3.RIGHT, 0.08).x, fy + 1.7, 40.2), -PI * 0.5, Vector2(0.3, 0.4))
+	# chaqueta del jefe de turno con el GPS en el bolsillo, colgada de un perno junto a la entrada
+	# chaqueta colgada de un gancho apernado al muro (placa, perno y gancho), pegada al shotcrete
+	var jw := wall_at(Vector3(95.0, 0, 46.6), Vector3.LEFT, 0.04)
+	var jp := onf(Vector3(jw.x + 0.16, 0, 46.6))
+	var jk: StaticBody3D = level._inter(jp + Vector3(0, 0.6, 0), Vector3(0.6, 1.0, 0.3), {"kind": "gps", "name": "chaqueta colgada"}, false, 0.0)
+	P.spawn("chaqueta", jk, Vector3(0, 1.0, 0), PI * 0.5)
+	_flat_box(Vector3(0.012, 0.12, 0.08), Vector3(jw.x + 0.006, jp.y + 1.66, 46.6), P.mats["M_galv"])
+	_flat_box(Vector3(0.16, 0.022, 0.022), Vector3(jw.x + 0.08, jp.y + 1.66, 46.6), P.mats["M_steel"])
+	_flat_box(Vector3(0.022, 0.05, 0.022), Vector3(jw.x + 0.155, jp.y + 1.68, 46.6), P.mats["M_steel"])
+	_emergency(Vector3(wall_at(c, Vector3.LEFT, 0.12).x, fy + 2.4, 37.0), -PI * 0.5)
+	for p in [Vector3(96, 0, 38), Vector3(102, 0, 38), Vector3(96, 0, 45), Vector3(102, 0, 45)]:
+		var cy := ceil_at(p.x, p.z)
+		_net_light(Vector3(p.x, cy - 0.5, p.z), cy, true)
+	var dust := dust_node(Vector3(6, 1.6, 6), 160)
+	dust.position = c + Vector3(0, fy + 1.8, 0)
+	add_child(dust)
+
+
+## Colision de un soporte (estante, batea, tarima): el control de fusiones no la cuenta como muro.
+## Repisa de esquina (rincon noroeste del taller, a la vista al entrar) con un casco solo encima, al borde.
+## Cuando el jugador lo mira desde dentro del taller, el casco se resbala, cae y rebota: suena su golpe real.
+func _corner_helmet() -> void:
+	var probe := Vector3(95.0, 0, 38.5)
+	var fy: float = level.floor_y(probe.x, probe.z)
+	var y := fy + 1.62
+	# el rincon es redondeado: se busca la roca en diagonal y la repisa se apoya ahi, de frente a la sala
+	var nd := Vector3(1, 0, 1).normalized()
+	var hd = level.rock_hit(Vector3(probe.x, y, probe.z), Vector3(probe.x, y, probe.z) - nd * 6.0)
+	var wpt: Vector3 = hd if hd != null else Vector3(probe.x, y, probe.z) - nd * 1.5
+	# la roca no es plana: se retrocede hasta que las esquinas traseras de la repisa queden fuera de la roca
+	var right := Vector3(nd.z, 0, -nd.x)
+	var back := 0.0
+	for e in [-0.22, 0.22]:
+		var q: Vector3 = wpt + nd * 0.6 + right * float(e)
+		var he = level.rock_hit(q, q - nd * 1.5)
+		if he != null:
+			back = maxf(back, (he as Vector3).distance_to(q) * -1.0 + 0.6)
+	var cn := wpt + nd * (maxf(back, 0.0) + 0.012)
+	var steel: Material = P.mats["M_galv"]
+	var yaw := atan2(nd.x, nd.z)
+	# plancha doblada 0.46 x 0.26 con pestana, dos escuadras y placa de anclaje al muro
+	var ctr := cn + nd * 0.13
+	_flat_box(Vector3(0.46, 0.012, 0.26), ctr, steel, yaw)
+	_flat_box(Vector3(0.46, 0.035, 0.01), ctr + nd * 0.13 + Vector3(0, -0.011, 0), steel, yaw)
+	for e in [-0.17, 0.17]:
+		_flat_box(Vector3(0.01, 0.16, 0.22), cn + nd * 0.11 + right * float(e) + Vector3(0, -0.085, 0), steel, yaw)
+	_flat_box(Vector3(0.46, 0.2, 0.008), cn + Vector3(0, -0.06, 0) - nd * 0.004, P.mats["M_steel_dark"], yaw)
+	_col_box(Vector3(0.46, 0.02, 0.26), ctr, yaw)
+	cn = ctr + Vector3(0, 0.006, 0)
+	# el casco, al borde de la repisa
+	falling_helmet = RigidBody3D.new()
+	falling_helmet.mass = 0.4
+	falling_helmet.freeze = true
+	falling_helmet.contact_monitor = true
+	falling_helmet.max_contacts_reported = 3
+	falling_helmet.physics_material_override = PhysicsMaterial.new()
+	falling_helmet.physics_material_override.bounce = 0.35
+	falling_helmet.physics_material_override.friction = 0.6
+	var hcs := CollisionShape3D.new()
+	var hs := CylinderShape3D.new()
+	hs.radius = 0.14
+	hs.height = 0.16
+	hcs.shape = hs
+	hcs.position.y = 0.08
+	falling_helmet.add_child(hcs)
+	add_child(falling_helmet)
+	falling_helmet.position = cn + nd * 0.04
+	falling_helmet.set_meta("nofit", true)
+	P.spawn("casco", falling_helmet, Vector3.ZERO, 2.3)
+	falling_helmet.body_entered.connect(_helmet_hit)
+	helmet_spot = falling_helmet.position
+
+
+var helmet_spot := Vector3.ZERO
+var _helmet_hits := 0
+var _helmet_last := 0.0
+
+
+func _helmet_hit(_b: Node) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _helmet_last < 0.12 or _helmet_hits >= 4 or world_ref == null:
+		return
+	var v := falling_helmet.linear_velocity.length()
+	if v < 0.35:
+		return
+	_helmet_last = now
+	_helmet_hits += 1
+	var vol := linear_to_db(clampf(v / 4.5, 0.12, 1.0)) - 2.0
+	world_ref.play3d("casco_cae" if _helmet_hits == 1 else "casco_cae2", falling_helmet.global_position, vol, randf_range(0.95, 1.08) + 0.06 * _helmet_hits, 4.0)
+
+
+
+
+func _col_support(size: Vector3, pos: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.position = pos
+	cs.set_meta("solid_of", self)
+	body.add_child(cs)
+
+
+## Barro y polvo en la parte baja de un equipo (calcomania que envuelve la base: lo que salpica el piso).
+func _dirty(n: Node3D, size: Vector3, alpha: float) -> void:
+	var dc := Decal.new()
+	dc.texture_albedo = load("res://textures/env/decal_humedad.png")
+	dc.size = size
+	dc.modulate = Color(0.32, 0.24, 0.17)
+	dc.albedo_mix = alpha
+	dc.upper_fade = 0.6
+	dc.lower_fade = 0.05
+	dc.position = Vector3(0, size.y * 0.5, 0)
+	n.add_child(dc)
+
+
+## Rotulo pintado con plantilla sobre una superficie (mira hacia +Z local del objeto).
+func _stencil(text: String, size: int, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = level.sign_font(true)
+	l.font_size = size
+	l.pixel_size = 0.0011
+	l.modulate = col
+	l.shaded = true
+	l.double_sided = false
+	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	return l
+
+
+## Cable de un equipo al enchufe: baja por el muro, corre pegado al piso o al meson y sube al equipo.
+func _appliance_cable(a: Vector3, b: Vector3) -> void:
+	var mid := Vector3(a.x, b.y, a.z)
+	level._cable(a, mid)
+	level._cable(mid, b)
+
+
+## Etiqueta impresa pegada en la cara frontal (-Z local) de un objeto.
+func _label_quad(n: Node3D, tex: String, size: Vector2, pos: Vector3) -> void:
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = size
+	q.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://textures/env/%s.png" % tex)
+	m.roughness = 0.7
+	q.material_override = m
+	q.position = Vector3(pos.x, pos.y, -pos.z)       # el frente de estos modelos queda en +Z local
+	n.add_child(q)
+
+
+# ------------------------------------------------------------------ COMEDOR Y GRUTA
+func _comedor() -> void:
+	# sala x 58.5..70.5, z 46.5..55.5; entra por el este en z 51
+	var c := Vector3(64.5, 0, 51)
+	var fy: float = level.floor_y(c.x, c.z)
+	var tb := onf(Vector3(64.0, 0, 51.0))
+	_sp("mesa_comedor", tb, PI * 0.5, true)
+	for s in [-1.0, 1.0]:
+		_sp("banca", onf(tb + Vector3(s * 0.85, 0, 0)), PI * 0.5, true)
+	var top := tb + Vector3(0, 0.76, 0)
+	_sp("termo", top + Vector3(0.1, 0, -0.7), 0.4)
+	var cup := _sp("taza", top + Vector3(-0.2, 0, -0.25), 1.0)
+	steam_cup = _steam(self, cup.position + Vector3(0, 0.1, 0), 0.5)    # el cafe todavia esta tibio
+	steam_cup.amount = 6
+	_sp("lonchera", top + Vector3(0.15, 0, 0.35), 0.3)
+	_sp("lonchera", top + Vector3(-0.2, 0, 0.8), -0.2)
+	_sp("envoltorio", top + Vector3(0.25, 0.005, -0.1), 1.2)
+	_decal("decal_cafe", top, Vector3(0.4, 0.05, 0.4), Vector3(0, 0.8, 0), 0.8)
+	_decal("decal_rayas", top, Vector3(0.7, 0.05, 1.8), Vector3.ZERO, 0.4)
+	# radio de faena sobre la mesa: habla sola cuando uno entra (canal 4)
+	radio_node = _sp("radio", top + Vector3(0.0, 0, 0.1), PI * 0.5 + 0.3)
+	_inter(radio_node, Vector3(0.3, 0.3, 0.2), Vector3(0, 0.1, 0), {"kind": "radio", "name": "Usar la radio"}, false)
+	# microondas y hervidor en un meson contra el muro sur
+	var sz := wall_at(c, Vector3.BACK, 0.35).z
+	var ms := onf(Vector3(62.5, 0, sz - 0.25))
+	_sp("meson", ms, 0.0, true)
+	_sp("microondas", ms + Vector3(-0.4, 0.92, 0.05), 0.0)
+	_sp("hervidor", ms + Vector3(0.35, 0.92, 0.05), 0.3)
+	_sp("refrigerador", onf(Vector3(59.9, 0, sz - 0.42)), 0.0, true)
+	# enchufe industrial en el muro, alimentado por una canalizacion que baja del techo; de ahi los cables
+	var outlet := Vector3(61.2, fy + 1.15, sz + 0.02)
+	_sp("caja_conexion", outlet, PI)
+	var ctop := ceil_at(outlet.x, outlet.z - 0.3)
+	_flat_box(Vector3(0.04, ctop - outlet.y - 0.1, 0.04), Vector3(outlet.x, (outlet.y + 0.1 + ctop) * 0.5, outlet.z - 0.04), P.mats["M_galv"])
+	_appliance_cable(outlet + Vector3(-0.1, -0.1, -0.08), onf(Vector3(60.7, 0, sz - 0.25)) + Vector3(0, 0.25, 0))
+	_appliance_cable(outlet + Vector3(0.05, -0.1, -0.08), ms + Vector3(-0.4, 0.95, 0.25))
+	_appliance_cable(outlet + Vector3(0.12, -0.1, -0.08), ms + Vector3(0.35, 0.95, 0.25))
+	# casilleros con nombres del turno C
+	var nz := wall_at(c, Vector3.FORWARD, 0.3).z
+	var names := ["GALEN", "OPALINSKI", "TALBOT", "KOBEL", "PAZ", "LITVAK"]
+	var loot := [["barra"], [], ["agua"], ["cable"], ["barra", "agua"], ["pila"]]
+	for i in 6:
+		var lp := Vector3(60.4 + i * 0.66, 0, nz + 0.28)
+		level._locker(lp, PI, loot[i], "casillero de " + String(names[i]).capitalize())
+		var tag := Label3D.new()
+		tag.text = names[i]
+		tag.font = level.sign_font(true)
+		tag.font_size = 40
+		tag.pixel_size = 0.0007
+		tag.modulate = Color(0.1, 0.1, 0.1)
+		tag.position = onf(lp) + Vector3(0, 1.72, 0.27)
+		tag.rotation.y = PI
+		add_child(tag)
+	# pizarra del turno y notas en la pared este
+	var wx := wall_at(c, Vector3.LEFT, 0.12).x
+	level._poster("poster_dias", Vector3(wx + 0.02, fy + 1.9, 49.0), PI * 0.5, Vector2(0.9, 0.52))
+	# el ultimo numero estaba por cambiarse: la placa del "5" quedo apoyada en el piso
+	var plate := Label3D.new()
+	plate.text = "5"
+	plate.font = level.sign_font(true)
+	plate.font_size = 140
+	plate.pixel_size = 0.0009
+	plate.modulate = Color(0.6, 0.1, 0.08)
+	plate.rotation = Vector3(-1.2, -PI * 0.5, 0)
+	plate.position = onf(Vector3(wx + 0.25, 0, 49.4)) + Vector3(0, 0.08, 0)
+	add_child(plate)
+	_flat_box(Vector3(0.012, 0.16, 0.12), plate.position + Vector3(-0.005, 0.0, 0), P.mats["M_plastic_white"]).rotation.z = 0.35
+	wall_note(Vector3(wx + 0.03, fy + 1.45, 50.6), PI * 0.5, "Nota del supervisor", "A todo el turno C:\nNadie entra a la galería 7 sin firmar el permiso de trabajo. Ya van dos veces esta semana que encuentro el candado de la reja abierto y no fue nadie de mantención.\nSi alguien pregunta afuera, estamos siguiendo la veta de cobre y punto.\n\nR. Galen", "mano", "papel_rayas")
+	wall_note(Vector3(wx + 0.03, fy + 1.3, 51.5), PI * 0.5 + 0.06, "Nota de T. Paz", "Mamá, si llamas al casino diles que me guarden la once, que hoy salgo tarde.\n\n(no la mandé)\n\nTres semanas acá y no he visto una sola pinta de cobre. La geóloga guarda unas piedras rojas en una caja con candado y después se lava las manos dos veces. Galen dice que no pregunte.", "apuro", "papel_carton")
+	# gruta de Santa Barbara en un nicho del muro oeste: imagen, velas encendidas, flores y cascos dejados
+	var gx := wall_at(Vector3(62, 0, 51), Vector3.LEFT, 0.25).x
+	var gp := onf(Vector3(gx, 0, 52.4))
+	_sp("gruta", gp, -PI * 0.5, true)
+	for k in 5:
+		var vp := gp + Vector3(0.28 + (k % 3) * 0.09, 0.0, -0.3 + k * 0.15)
+		_candle(vp + Vector3(0, 0.0, 0), 0.08 + 0.05 * (k % 2))
+	_sp("casco", onf(gp + Vector3(0.6, 0, 0.5)), 1.2)
+	_sp("casco", onf(gp + Vector3(0.55, 0, -0.55)), -0.6)
+	_emergency(Vector3(wx + 0.1, fy + 2.5, 47.6), -PI * 0.5)
+	for p in [Vector3(61, 0, 51), Vector3(67, 0, 51)]:
+		var cy := ceil_at(p.x, p.z)
+		_net_light(Vector3(p.x, cy - 0.5, p.z), cy, false)
+	_emitter("amb_fridge", onf(Vector3(59.9, 0, sz - 0.4)) + Vector3(0, 0.4, 0), -18.0, 8.0)
+
+
+## Vela de iglesia (cilindro de cera con llama y su luz que tiembla)
+func _candle(p: Vector3, h: float) -> void:
+	var wax := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.022
+	cm.bottom_radius = 0.024
+	cm.height = h
+	cm.radial_segments = 10
+	wax.mesh = cm
+	wax.material_override = P.flat(Color(0.92, 0.88, 0.78), 0.6)
+	wax.position = p + Vector3(0, h * 0.5, 0)
+	add_child(wax)
+	var fl := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.008
+	sm.height = 0.03
+	fl.mesh = sm
+	fl.material_override = P.flat(Color(1.0, 0.72, 0.3), 0.2, 6.0)
+	fl.position = p + Vector3(0, h + 0.018, 0)
+	add_child(fl)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.62, 0.28)
+	l.light_energy = 0.35
+	l.omni_range = 2.2
+	l.position = p + Vector3(0, h + 0.05, 0)
+	add_child(l)
+	emerg.append([l, 0.35, 2, rng.randf() * 10.0])
+
+
+# ------------------------------------------------------------------ CRUCE 4
+func _cruce() -> void:
+	var c := Vector3(81, 0, 69)
+	var fy: float = level.floor_y(c.x, c.z)
+	level._sign("CRUCE 4", Vector3(81, ceil_at(81, 66) - 0.7, 66.0), PI, Color(0.92, 0.8, 0.45), 96, 0.0011, true, "wall")
+	# letreros direccionales con flecha (ruta a cada sala)
+	var nz := wall_at(c, Vector3.FORWARD, 0.06).z
+	level._sign("←  REFUGIO   ·   SUBESTACIÓN  →", Vector3(81, fy + 2.3, nz), 0.0, Color(0.15, 0.15, 0.15), 64, 0.0012, true, "wall")
+	var sz := wall_at(c + Vector3(-2.5, 0, 0), Vector3.BACK, 0.06).z
+	level._sign("GALERÍA 7  ↓   ·   GEOLOGÍA   ·   POLVORÍN", Vector3(78.5, fy + 2.3, sz), PI, Color(0.15, 0.15, 0.15), 56, 0.0012, true, "wall")
+	# spray de topografia en el shotcrete
+	_wall_spray("spray_pk", Vector3(wall_at(c + Vector3(0, 0, 3), Vector3.RIGHT, 0.0).x, fy + 1.9, 72.0), Vector3.LEFT, 0.9)
+	# camilla de rescate y estacion de primeros auxilios
+	var ex := wall_at(c + Vector3(0, 0, -2.5), Vector3.RIGHT, 0.2).x
+	_sp("camilla", onf(Vector3(ex - 0.1, 0, 66.5)), PI * 0.5)
+	_sp("botiquin", Vector3(ex + 0.05, fy + 1.4, 67.9), PI * 0.5)
+	_emergency(Vector3(wall_at(c, Vector3.LEFT, 0.1).x + 0.0, fy + 2.5, 67.0), -PI * 0.5)
+	for p in [Vector3(78, 0, 69), Vector3(84, 0, 69)]:
+		var cy := ceil_at(p.x, p.z)
+		_net_light(Vector3(p.x, cy - 0.5, p.z), cy, false)
+
+
+func _wall_spray(tex: String, pos: Vector3, into_room: Vector3, w: float) -> void:
+	var along := Vector3(-into_room.z, 0, into_room.x)
+	var dc := Decal.new()
+	dc.texture_albedo = load("res://textures/env/%s.png" % tex)
+	dc.size = Vector3(w, 0.6, w / 3.0)
+	dc.albedo_mix = 0.95
+	dc.upper_fade = 0.1
+	dc.lower_fade = 0.1
+	add_child(dc)
+	dc.global_transform = Transform3D(Basis(along, into_room, along.cross(into_room)), pos)
+
+
+# ------------------------------------------------------------------ CAMARA REFUGIO
+func _refugio() -> void:
+	# nicho x 55.5..67.5, z 64.5..73.5; el contenedor de acero ocupa el fondo (oeste), la puerta mira al este
+	var c := Vector3(61.5, 0, 69)
+	var fy: float = level.floor_y(c.x, c.z)
+	var wx := wall_at(c, Vector3.LEFT, 0.2).x
+	var rp := onf(Vector3(wx + 1.4, 0, 69.0))
+	refuge_door = _sp("refugio_cont", rp, -PI * 0.5, true)
+	_dirty(refuge_door, Vector3(6.2, 0.9, 2.6), 0.35)
+	var rl := _stencil("CÁMARA REFUGIO  ·  20 PERSONAS  ·  36 h", 64, Color(0.95, 0.93, 0.88))
+	refuge_door.add_child(rl)
+	rl.position = Vector3(0, 2.2, 1.27)
+	var dpos := rp + Vector3(1.32, 0, 0)
+	var dsb := StaticBody3D.new()
+	dsb.collision_layer = 16
+	var dcs := CollisionShape3D.new()
+	var dbs := BoxShape3D.new()
+	dbs.size = Vector3(0.3, 2.0, 1.2)
+	dcs.shape = dbs
+	dcs.position = Vector3(0, 1.0, 0)
+	dsb.add_child(dcs)
+	dsb.position = dpos
+	dsb.set_meta("inter", {"kind": "refuge", "name": "Golpear la puerta del refugio"})
+	dsb.set_meta("outline_node", refuge_door)
+	add_child(dsb)
+	# mano de barro en la puerta, a la altura de alguien que golpeaba desde afuera
+	_decal("decal_mano", dpos + Vector3(0.05, 1.35, 0.25), Vector3(0.3, 0.3, 0.3), Vector3(0, 0, PI * 0.5), 0.85)
+	level._poster("poster_refugio", dpos + Vector3(0.04, 1.85, -0.85), -PI * 0.5 + PI, Vector2(0.3, 0.4))
+	wall_note(dpos + Vector3(0.03, 1.4, 0.8), PI * 0.5, "Control de la cámara refugio", "CONTROL MENSUAL · CÁMARA REFUGIO -640\nOxígeno: 4 cilindros llenos\nAgua: 60 L · Raciones: 36\nPurificador de CO2: operativo\nPuerta: sello revisado\n\nÚltimo control: 01:00 (T. Paz).\nNovedad: \"se escucha algo raspando debajo del piso del contenedor, revisar si es la bomba\".", "maquina", "papel_form")
+	# manguera de aire comprimido que entra al contenedor (respaldo de oxigeno) desde la galeria
+	_pipe_run(Vector3(rp.x + 1.3, fy + 2.5, 66.0), Vector3(rp.x + 6.0, fy + 2.5, 66.0), M["pipe_air"])
+	_emergency(Vector3(63.0, fy + 2.4, wall_at(c, Vector3.FORWARD, 0.1).z), PI)
+	var cy := ceil_at(64, 69)
+	_net_light(Vector3(64, cy - 0.5, 69), cy, false)
+
+
+# ------------------------------------------------------------------ SUBESTACION
+func _subestacion() -> void:
+	# sala x 94.5..106.5, z 64.5..73.5
+	var c := Vector3(100.5, 0, 69)
+	var fy: float = level.floor_y(c.x, c.z)
+	var nz := wall_at(c, Vector3.FORWARD, 0.45).z
+	_sp("transformador", onf(Vector3(103.5, 0, nz + 0.2)), PI, true)
+	var tp := onf(Vector3(98.5, 0, nz + 0.05))
+	var panel := _sp("tablero_energia", tp, PI, true)
+	_inter(panel, Vector3(1.0, 2.0, 0.6), Vector3(0, 1.0, 0), {"kind": "power", "name": "Revisar el alimentador del nivel"}, false)
+	# candado y tarjeta de bloqueo de Litvak en la manilla del tablero
+	var lock := MeshInstance3D.new()
+	var lb := BoxMesh.new()
+	lb.size = Vector3(0.05, 0.06, 0.025)
+	lock.mesh = lb
+	lock.material_override = P.mats["M_plastic_red"]
+	lock.position = tp + Vector3(0.28, 1.05, 0.33)
+	lock.name = "candado"
+	add_child(lock)
+	var tag := Label3D.new()
+	tag.text = "PELIGRO\nNO OPERAR\nÁ. LITVAK 03:05"
+	tag.font = level.sign_font(true)
+	tag.font_size = 32
+	tag.pixel_size = 0.0006
+	tag.modulate = Color(0.75, 0.12, 0.08)
+	tag.position = tp + Vector3(0.28, 0.93, 0.35)
+	tag.rotation.y = PI
+	tag.name = "tarjeta"
+	add_child(tag)
+	level._poster("poster_bloqueo", Vector3(97.0, fy + 1.6, nz + 0.0), 0.0, Vector2(0.4, 0.53))
+	level._poster("poster_alta_tension", Vector3(102.0, fy + 1.9, nz + 0.0), 0.0, Vector2(0.3, 0.4))
+	var sz := wall_at(c, Vector3.BACK, 0.3).z
+	var desk := onf(Vector3(99.5, 0, sz - 0.85))
+	_sp("meson", desk, 0.0, true)
+	note(desk + Vector3(-0.2, 0.93, 0.05), Vector3(0, 0.2, 0), "Bitácora eléctrica", "Bitácora eléctrica, nivel -640 (Á. Litvak)\n\n02:55  Disparo del alimentador por falla a tierra en el ramal G7. Repuse.\n03:01  Disparó otra vez. Medí el aislamiento tres veces y está perfecto.\n03:04  El amperímetro marca corriente con el ramal abierto. No viene del transformador, algo la está induciendo en el cable cerca de la frente.\n03:05  Bloqueo el alimentador hasta revisar en terreno. Voy a la frente con Kobel.\n\nNadie lo reponga sin mí.", "mano", "papel_cuadro")
+	_sp("radio", desk + Vector3(0.45, 0.92, 0.0), 0.2)
+	_emitter("transformador", onf(Vector3(103.5, 0, nz + 0.2)) + Vector3(0, 1.0, 0), -30.0, 10.0)
+	_emergency(Vector3(wall_at(c, Vector3.LEFT, 0.1).x, fy + 2.4, 69.0), -PI * 0.5)
+	for p in [Vector3(98, 0, 69), Vector3(103, 0, 69)]:
+		var cy := ceil_at(p.x, p.z)
+		_net_light(Vector3(p.x, cy - 0.5, p.z), cy, false)
+	level._sign("SUBESTACIÓN -640  ·  6,6 kV", Vector3(c.x, fy + 2.9, nz), 0.0, Color(0.92, 0.8, 0.45), 72, 0.0012, true, "wall")
+
+
+# ------------------------------------------------------------------ VENTILADOR PRINCIPAL
+func _ventilacion() -> void:
+	# galeria x 106.5..124.5 en z 69; el ventilador axial al fondo empuja aire hacia la subestacion
+	var fp := onf(Vector3(119.5, 0, 69.0))
+	var fan := _sp("ventilador", fp, -PI * 0.5, true)
+	if fan != null and P.has("ventilador"):
+		fan_rotor = P.part(fan, "rotor")
+	level._poster("poster_ruido", Vector3(116.0, fp.y + 1.7, wall_at(fp, Vector3.FORWARD, 0.06).z), 0.0, Vector2(0.3, 0.4))
+	_sp("tablero_ventilacion", Vector3(115.0, fp.y + 1.3, wall_at(fp + Vector3(-4.5, 0, 0), Vector3.BACK, 0.12).z), 0.0)
+	fan_snd = _emitter("ventilador", fp + Vector3(0, 1.3, 0), -60.0, 30.0, 0.55)
+	_emergency(Vector3(112.0, fp.y + 2.3, wall_at(fp, Vector3.BACK, 0.1).z), 0.0)
+
+
+# ------------------------------------------------------------------ SUMIDERO
+func _sumidero() -> void:
+	# bajada x 102 (z 73.5..82.5) y sala x 97.5..109.5, z 82.5..91.5 con agua a la rodilla; pozo en (99, 90)
+	var c := Vector3(103.5, 0, 87)
+	var fy: float = level.WATER_Y
+	# plataforma de rejilla con las bombas de achique paradas y su tablero
+	var pl := Vector3(106.6, 0, 86.0)
+	var top := fy + 0.22
+	_flat_box(Vector3(2.2, 0.08, 1.8), Vector3(pl.x, top, pl.z), P.mats["M_galv"])
+	for sx in [-1.0, 1.0]:
+		for sz in [-0.8, 0.8]:
+			# patas hasta el fondo real del sumidero, con su placa base
+			var lx: float = pl.x + sx
+			var lz: float = pl.z + sz
+			var bot = level.rock_hit(Vector3(lx, top, lz), Vector3(lx, top - 6.0, lz))
+			var by: float = (bot as Vector3).y if bot != null else top - 1.0
+			_flat_box(Vector3(0.08, top - by, 0.08), Vector3(lx, (top + by) * 0.5, lz), P.mats["M_steel_dark"])
+			_flat_box(Vector3(0.2, 0.02, 0.2), Vector3(lx, by + 0.01, lz), P.mats["M_steel_dark"])
+	_col_box(Vector3(2.2, 0.3, 1.8), Vector3(pl.x, top - 0.11, pl.z))
+	for k in 2:
+		_sp("bomba", Vector3(pl.x - 0.5 + k * 1.0, top + 0.04, pl.z - 0.2), 0.3 * k)
+	level._toolbox(Vector3(pl.x + 0.5, top + 0.04, pl.z + 0.5), 0.3, ["cable"])
+	_sp("tablero_energia", onf(Vector3(wall_at(c, Vector3.RIGHT, 0.4).x, 0, 88.5)), PI * 0.5, true)
+	wall_note(Vector3(wall_at(c, Vector3.RIGHT, 0.05).x, 0.0 + 1.7, 89.5), -PI * 0.5, "Aviso de las bombas", "BOMBAS DE ACHIQUE · SUMIDERO -640\nCaudal normal: 4 L/s.\n\n14/11: el sumidero sube aunque las bombas estén en marcha. El agua sale tibia y con olor a hierro.\n15/11: ídem. Se pidió análisis.", "mano", "papel_rayas")
+	# ondas en el agua y burbujeo debajo del pozo (agua que entra desde abajo)
+	var bub := _steam(self, Vector3(99.0, fy + 0.02, 90.0), 0.4)
+	bub.amount = 4
+	_emergency(Vector3(wall_at(c, Vector3.LEFT, 0.1).x, 2.3, 86.0), -PI * 0.5)
+
+
+# ------------------------------------------------------------------ CONTAINER DE GEOLOGIA
+func _geologia() -> void:
+	# sala x 58.5..70.5, z 82.5..91.5; container de oficina contra el muro norte con la puerta abierta
+	var c := Vector3(64.5, 0, 87)
+	var fy: float = level.floor_y(c.x, c.z)
+	var nz := wall_at(c, Vector3.FORWARD, 0.2).z
+	var gp := onf(Vector3(64.0, 0, nz + 1.3))
+	var cg := _sp("container_geo", gp, PI, true)
+	_dirty(cg, Vector3(6.2, 0.7, 2.6), 0.4)
+	# la lampara del escritorio sigue prendida (el container tiene su propio respaldo de baterias)
+	var dl := OmniLight3D.new()
+	dl.light_color = Color(1.0, 0.82, 0.55)
+	dl.light_energy = 0.9
+	dl.omni_range = 3.2
+	dl.shadow_enabled = true
+	dl.position = gp + Vector3(-0.78, 1.12, -0.7)
+	add_child(dl)
+	emerg.append([dl, 0.9, 0, 0.0])
+	var gl := _stencil("GEOLOGÍA  ·  BERILIOS-Z", 72, Color(0.45, 0.1, 0.1))
+	cg.add_child(gl)
+	gl.position = Vector3(-1.0, 2.35, 1.24)
+	# mesa de testigos frente al container: bandejas con berilo rojo y la caja sellada BRL-Z
+	var mt := onf(Vector3(64.0, 0, 88.6))
+	_sp("mesa_comedor", mt, 0.0, true)
+	var tt := mt + Vector3(0, 0.76, 0)
+	_sp("testigos", tt + Vector3(-0.45, 0, 0), 0.0)
+	_sp("testigos", tt + Vector3(0.45, 0, 0.05), 0.08)
+	var box := _sp("caja_brlz", tt + Vector3(0.0, 0, 0.75) - Vector3(0, 0.76, 0) + Vector3(0, 0, 0), 0.2)
+	box.position = onf(Vector3(65.6, 0, 89.4))
+	_label_quad(box, "label_brlz", Vector2(0.3, 0.15), Vector3(0, 0.11, -0.2045))
+	_inter(box, Vector3(0.7, 0.5, 0.5), Vector3(0, 0.25, 0), {"kind": "examine", "name": "Revisar la caja sellada", "text": "Caja de acero con sello rojo de Berilios-Z: MUESTRAS BRL-Z, G7-11 a G7-13. El sello está intacto y la caja está tibia al tacto.", "snd": "papel"}, false)
+	note(tt + Vector3(-0.1, 0.005, -0.5), Vector3(0, -0.3, 0), "Cuaderno de S. Opalinski", "14/11. Testigo G7-13: berilo rojo masivo. Los canales del cristal tienen inclusiones que no son agua ni CO2. A 18 °C ambiente el testigo marca 31 °C y no se enfría.\n\n15/11. Cinabar no quiere que lo anote. Dice que es \"un activo estratégico\".\n\n15/11, noche. Puse el oído contra la frente después del turno. Hay un golpe muy lento, cada cuatro segundos. No es la bomba del sumidero, la apagué para estar segura.", "mano", "papel_cuadro")
+	note(tt + Vector3(0.55, 0.005, -0.45), Vector3(0, 0.15, 0), "Correo impreso de E. Cinabar", "De: Elías Cinabar <ecinabar@berilios-z.com>\nPara: Silvia Opalinski\nAsunto: RE: G7-13\n\nSilvia, te pido que no sigas enviando estas observaciones por correo. El programa BRL-Z depende de que la galería 7 llegue a la cavidad este trimestre.\n\nLa tronadura se hace el 16 a las 03:10 como está programada. Las muestras me las entregas a mí, selladas.\n\nSaludos,\nE.", "impreso", "papel_impreso")
+	_emergency(Vector3(wall_at(c, Vector3.LEFT, 0.1).x, fy + 2.4, 87.0), -PI * 0.5)
+	var cy := ceil_at(c.x, c.z + 1.5)
+	_net_light(Vector3(c.x, cy - 0.5, c.z + 1.5), cy, false)
+
+
+# ------------------------------------------------------------------ POLVORIN
+func _polvorin() -> void:
+	# sala x 85.5..94.5, z 97.5..106.5; reja con candado abierto y estantes con cajas de explosivo
+	var c := Vector3(90, 0, 102)
+	var fy: float = level.floor_y(c.x, c.z)
+	_sp("reja", onf(Vector3(85.6, 0, 102.0)), -PI * 0.5)
+	level._poster("poster_polvorin", Vector3(84.4, fy + 1.7, wall_at(Vector3(84.4, 0, 102), Vector3.FORWARD, 0.06).z), 0.0, Vector2(0.4, 0.53))
+	for k in 3:
+		var sp := onf(Vector3(88.0 + k * 2.2, 0, wall_at(c, Vector3.BACK, 0.4).z - 0.0))
+		for sx in [-0.5, 0.5]:
+			for szz in [-0.22, 0.22]:
+				_flat_box(Vector3(0.05, 1.7, 0.05), sp + Vector3(sx, 0.85, szz), P.mats["M_steel_dark"])
+		for sy in [0.15, 0.75, 1.35]:
+			_flat_box(Vector3(1.05, 0.03, 0.5), sp + Vector3(0, sy, 0), P.mats["M_wood"])
+			for b in 3:
+				if k == 1 and sy > 1.0:
+					continue                       # repisa vacia: se llevaron una caja completa
+				_sp("caja_explosivos", sp + Vector3(-0.32 + b * 0.32, sy + 0.015, 0), rng.randf_range(-0.05, 0.05))
+		_col_support(Vector3(1.1, 1.7, 0.55), sp + Vector3(0, 0.85, 0))
+	var desk := onf(Vector3(wall_at(c, Vector3.RIGHT, 0.65).x, 0, 100.0))
+	_sp("meson", desk, PI * 0.5, true)
+	note(desk + Vector3(0, 0.93, 0.1), Vector3(0, -PI * 0.5, 0), "Registro del polvorín", "REGISTRO DE RETIRO DE EXPLOSIVOS\n\n16/11  02:30  Frente G7: 48 cartuchos de emulsión, 48 detonadores. Firma R. Galen.\n16/11  02:41  Frente G7: 1 caja adicional. Firma: (ilegible)\n\nObs.: la segunda firma no corresponde a nadie del turno. La caja no aparece en la frente.", "maquina", "papel_form")
+	_emergency(Vector3(wall_at(c, Vector3.LEFT, 0.1).x, fy + 2.3, 104.0), -PI * 0.5)
+
+
+# ------------------------------------------------------------------ GALERIA 7
+func _galeria7() -> void:
+	# x 49.5..79.5 en z 111; puerta de ventilacion en x 72 (cerrada mientras no haya energia)
+	var dp := onf(Vector3(72.0, 0, 111.0))
+	g7_door = _sp("compuerta", dp, PI * 0.5)
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1 | 16
+	g7_col = CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.4, 3.6, 3.6)
+	g7_col.shape = bs
+	g7_col.position = Vector3(0, 1.8, 0)
+	sb.add_child(g7_col)
+	sb.position = dp
+	sb.set_meta("inter", {"kind": "g7door", "name": "Puerta de ventilación G7"})
+	sb.set_meta("outline_node", g7_door)
+	add_child(sb)
+	level._sign("GALERÍA 7  ·  PUERTA DE VENTILACIÓN\nMANTENER CERRADA", Vector3(72.6, dp.y + 3.0, 111.0), PI * 0.5, Color(0.92, 0.8, 0.45), 64, 0.0011, true, "none_plate")
+	_wall_spray("spray_g7", Vector3(76.0, dp.y + 1.8, wall_at(Vector3(76, 0, 111), Vector3.FORWARD, 0.0).z), Vector3.BACK, 1.1)
+	# tras la puerta: roca sin fortificar, lamparas de casco tiradas que marcan el camino a la frente
+	for k in 2:
+		var x := 66.0 - k * 3.6
+		var p: Vector3 = level._on_floor(Vector3(x, 0, 111.0 + (0.3 if k % 2 == 0 else -0.25)), 0.85)
+		_floor_lamp(p, rng.randf() * TAU, k)
+	# huellas de bota en el barro que van todas hacia la frente
+	for k in 6:
+		var x := 68.0 - k * 1.25
+		var p := onf(Vector3(x, 0, 111.0 + (0.25 if k % 2 == 0 else -0.25)))
+		_decal("bootprint", p + Vector3(0, 0.02, 0), Vector3(0.12, 0.3, 0.3), Vector3(0, -PI * 0.5 + rng.randf_range(-0.2, 0.2), 0), 0.8)
+	# chaqueta colgada de una caneria con un casco encima: de lejos parece una persona parada (no lo es)
+	var jp := onf(Vector3(63.0, 0, wall_at(Vector3(63, 0, 111), Vector3.FORWARD, 0.25).z))
+	_flat_box(Vector3(1.6, 0.06, 0.06), jp + Vector3(0, 1.85, -0.05), M["pipe_water"])
+	var jk := _sp("chaqueta", jp + Vector3(0, 1.82, 0.08), PI)
+	var _j = jk
+	_sp("casco", jp + Vector3(0.0, 1.92, 0.02), PI)
+
+
+func _floor_lamp(p: Vector3, yaw: float, k: int) -> void:
+	var h := _sp("casco", p + Vector3(0, 0.0, 0), yaw)
+	h.rotation = Vector3(rng.randf_range(-0.25, 0.25), yaw, PI * 0.5 + rng.randf_range(-0.15, 0.15))
+	h.position.y += 0.17
+	if k == 3:
+		return                                  # esa lampara ya se agoto
+	var sl := SpotLight3D.new()
+	sl.light_color = Color(1.0, 0.92, 0.78)
+	sl.light_energy = 1.4
+	sl.spot_range = 5.0
+	sl.spot_angle = 26.0
+	sl.shadow_enabled = k % 2 == 0
+	sl.position = p + Vector3(0, 0.12, 0)
+	add_child(sl)
+	sl.look_at(p + Vector3(cos(yaw) * 2.0, 0.05, sin(yaw) * 2.0))
+	lamps_floor.append([h, sl, true])
+
+
+# ------------------------------------------------------------------ CAVERNA NATURAL (antes de la frente)
+## La galeria 7 rompio una cavidad natural: laguna oscura al norte, el paso con agua a la rodilla (y un hoyo al
+## torso para el que se salga de la cuerda), barro al poniente y estalactitas (las pone level.gd en celdas C/W).
+## La cuadrilla dejo una cuerda guia en postes, un foco a bateria y un cartel; en el barro quedo una bota.
+func _caverna() -> void:
+	var yel := Color(0.75, 0.55, 0.12)
+	level._sign("PELIGRO  ·  CAVIDAD NATURAL
+AGUA PROFUNDA  ·  SIGA LA CUERDA", onf(Vector3(62.2, 0, 109.0)) + Vector3(0, 1.45, 0), PI * 0.5, Color(0.62, 0.12, 0.08), 96, 0.0008, true, "posts")
+	# cuerda guia por el borde sur del paso inundado (los postes van en lo seco o en el agua baja)
+	var prev = null
+	var x := 60.0
+	while x > 40.0:
+		var pp: Vector3 = onf(Vector3(x, 0, 113.6 + sin(x * 0.4) * 0.3))
+		_sp("poste_guia", pp, 0.0)
+		if prev != null:
+			level._rope((prev as Vector3) + Vector3(0, 0.85, 0), pp + Vector3(0, 0.85, 0))
+		prev = pp
+		x -= 2.6
+	# foco de faena a bateria sobre una roca seca, apuntando a la laguna
+	var fp: Vector3 = level._on_floor(Vector3(59.5, 0, 103.0))
+	P.spawn("foco_tripode", self, fp, PI * 0.8)
+	cav_led = SpotLight3D.new()
+	cav_led.light_color = Color(0.95, 0.97, 1.0)
+	cav_led.light_energy = 4.4
+	cav_led.spot_range = 16.0
+	cav_led.spot_angle = 50.0
+	cav_led.light_volumetric_fog_energy = 1.8
+	cav_led.shadow_enabled = true
+	add_child(cav_led)
+	cav_led.position = fp + Vector3(0, 1.72, 0)
+	cav_led.rotation = Vector3(-0.25, PI * 0.8, 0)
+	# la laguna: un casco flotando de lado, cerca de la orilla
+	var hh := _sp("casco", Vector3(52.0, level.WATER_Y - 0.06, 105.5), 1.3)
+	hh.rotation = Vector3(0.5, 1.3, 2.4)
+	# bota hundida en el barro, sola
+	var bt := _sp("botas", onf(Vector3(43.6, 0, 118.2)) + Vector3(0, -0.12, 0), 0.7)
+	bt.rotation.x = 0.25
+	for k in 9:
+		var pp2: Vector3 = onf(Vector3(44.5 - k * 0.7, 0, 112.6 + (0.22 if k % 2 == 0 else -0.22)))
+		_decal("bootprint", pp2 + Vector3(0, 0.03, 0), Vector3(0.12, 0.3, 0.3), Vector3(0, -PI * 0.5 + rng.randf_range(-0.2, 0.2), 0), 0.9)
+	# calcita bajo los goteos y polvo/vapor flotando sobre el agua tibia
+	for gp in [Vector2(17, 37), Vector2(19, 38), Vector2(16, 34), Vector2(18, 40)]:
+		var fp2: Vector3 = level.surf(gp.x * CELL + 0.4, gp.y * CELL - 0.3, 0.0)
+		_decal("decal_calcita", fp2 + Vector3(0, 0.05, 0), Vector3(0.8, 0.4, 0.8), Vector3.ZERO, 0.8)
+	var mist := dust_node(Vector3(8.0, 0.35, 6.0), 260)
+	mist.position = Vector3(51.0, level.WATER_Y + 0.4, 108.0)
+	add_child(mist)
+	# marca de topografia en una roca a la salida
+	_wall_spray("spray_ok", Vector3(41.0, 1.6, wall_at(Vector3(41, 0, 111), Vector3.FORWARD, 0.0).z), Vector3.BACK, 0.8)
+
+
+# ------------------------------------------------------------------ FRENTE G7
+func _frente() -> void:
+	# x 37.5..49.5, z 106.5..115.5. Roca recien tronada, escombro, PERFO-2 bajo un planchon, la caja negra.
+	var c := Vector3(31.5, 0, 111)
+	level._rubble(c + Vector3(-2.0, 0, 2.5), 2.6, 36, 0.8)
+	level._rubble(c + Vector3(2.5, 0, -2.6), 2.0, 22, 0.6)
+	level._perfo_wreck(Vector3(33.6, 0, 113.4))
+	# planchon: losa plana de roca que se solto del techo (el accidente mas comun bajo tierra)
+	var slab := MeshInstance3D.new()
+	slab.mesh = level.boulder_mesh(9071, 1.0)
+	slab.material_override = level.mats["rock"]
+	slab.scale = Vector3(2.4, 0.42, 1.6)
+	slab.position = onf(Vector3(33.4, 0, 113.5)) + Vector3(0, 0.62, 0)
+	slab.rotation = Vector3(0.08, 0.4, -0.12)
+	add_child(slab)
+	var ssb := StaticBody3D.new()
+	var scs := CollisionShape3D.new()
+	scs.shape = slab.mesh.create_convex_shape(true, true)
+	ssb.add_child(scs)
+	slab.add_child(ssb)
+	# hueco del techo de donde cayo (mas oscuro) y polvo que todavia baja
+	_decal("decal_grieta", Vector3(33.4, ceil_at(33.4, 113.5) - 0.2, 113.5), Vector3(2.6, 1.2, 1.8), Vector3(PI, 0.4, 0), 0.9)
+	var dust := dust_node(Vector3(4, 1.6, 3.5), 140)
+	dust.position = c + Vector3(0, 2.0, 0)
+	add_child(dust)
+	# caja negra de PERFO-2 tirada junto al robot
+	var bb := _sp("caja_negra", onf(Vector3(32.0, 0, 112.2)) + Vector3(0, 0.02, 0), 0.7)
+	_label_quad(bb, "label_cajanegra", Vector2(0.22, 0.11), Vector3(0, 0.09, -0.1035))
+	_inter(bb, Vector3(0.5, 0.3, 0.4), Vector3(0, 0.12, 0), {"kind": "blackbox", "name": "Reproducir el registro de PERFO-2"}, false)
+	# cuaderno de bolsillo de Paz, abierto en el piso
+	note(onf(Vector3(29.0, 0, 109.4)) + Vector3(0, 0.03, 0), Vector3(0, 0.6, 0), "Libreta de T. Paz", "16/11, 03:11. El eco volvió hueco y la geóloga se puso blanca. Galen dice que nadie se acerca hasta que baje el polvo.\n\nSale aire frío por una grieta del lado izquierdo de la frente, y huele a moneda.\n\nTres golpes del otro lado. Kobel dice que es la roca asentándose, pero la roca no golpea tres veces.", "apuro", "papel_rayas", Vector2(0.15, 0.2))
+	# muro oeste de la frente: la grieta tapada con roca suelta, con spray de NO PASAR encima
+	_plug()
+	_wall_spray("spray_nopasar", Vector3(wall_at(c, Vector3.LEFT, 0.0).x, 2.6, 109.6), Vector3.RIGHT, 1.3)
+	_wall_spray("spray_x", Vector3(wall_at(c + Vector3(0, 0, 3), Vector3.LEFT, 0.0).x, 1.4, 113.4), Vector3.RIGHT, 0.7)
+	level._barrier(Vector3(37.2, 0, 112.0), Vector3(37.2, 0, 110.0), "PELIGRO\nZONA DE TRONADURA")
+	level._led(Vector3(35.5, 0, 108.4), PI * 0.65, 0.4, 2.2)
+
+
+## Tapon de la grieta: rocas sueltas apiladas en la boca (x ~37, z 111). Se rompen con la picota.
+func _plug() -> void:
+	plug_c = Vector3(25.0, level.floor_y(25.0, 111.0), 111.0)
+	var specs := [[Vector3(0.0, 0.45, -0.6), 1.15], [Vector3(0.1, 0.45, 0.6), 1.1], [Vector3(0.0, 1.15, 0.0), 0.95], [Vector3(0.25, 0.3, 0.0), 0.8]]
+	for i in specs.size():
+		var rb: RigidBody3D = level.make_rock(plug_c + specs[i][0], float(specs[i][1]), 300 + i * 17)
+		plug_rocks.append(rb)
+	# brillo rojo muy tenue entre las rocas (el berilo detras)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.15, 0.12)
+	l.light_energy = 0.25
+	l.omni_range = 2.5
+	l.position = plug_c + Vector3(-0.8, 0.7, 0)
+	add_child(l)
+	crystal_lights.append([l, 0.25])
+	# aire frio que sale entre las rocas: polvo que se mueve hacia adentro de la frente
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.2, 0.8, 1.2)
+	pm.direction = Vector3(1, 0.05, 0)
+	pm.spread = 15.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 0.5
+	pm.gravity = Vector3.ZERO
+	var dr := Gradient.new()
+	dr.set_color(0, Color(1, 1, 1, 0))
+	dr.add_point(0.3, Color(1, 1, 1, 0.5))
+	dr.set_color(dr.get_point_count() - 1, Color(1, 1, 1, 0))
+	var dt := GradientTexture1D.new()
+	dt.gradient = dr
+	pm.color_ramp = dt
+	var wind := GPUParticles3D.new()
+	wind.process_material = pm
+	wind.draw_pass_1 = soft_particle_mat(Color(0.9, 0.9, 0.95, 0.25), 0.02)[1]
+	wind.amount = 40
+	wind.lifetime = 5.0
+	wind.position = plug_c + Vector3(0.6, 0.6, 0)
+	add_child(wind)
+
+
+func plug_left() -> int:
+	var n := 0
+	for r in plug_rocks:
+		if is_instance_valid(r) and not (r as Node).is_queued_for_deletion() and (r as CollisionObject3D).collision_layer != 0:
+			n += 1
+	# los trozos que cayeron tambien pueden tapar: se cuenta lo que quede en la boca
+	for r in level._alive_rocks():
+		var p: Vector3 = (r as Node3D).global_position
+		var rr: float = (r as Node).get_meta("inter")["r"]
+		if r in plug_rocks:
+			continue
+		if absf(p.x - plug_c.x) < 1.0 and absf(p.z - plug_c.z) < 1.4 and rr > 0.5:
+			n += 1
+	return n
+
+
+# ------------------------------------------------------------------ GRIETA
+func _grieta() -> void:
+	# x 19.5..37.5 en z 111 y luego (7, 38..40) hasta la camara natural (6..8, 41..42)
+	# cristales de berilo rojo asomando de las paredes, cada vez mas, con un brillo que late
+	var pts := []
+	for k in 26:
+		var x := 24.0 - k * 0.6
+		pts.append(Vector3(x, 0, 111.0 + rng.randf_range(-1.0, 1.0)))
+	for k in 18:
+		pts.append(Vector3(9.0 + rng.randf_range(-1.0, 1.0), 0, 112.5 + k * 0.55))
+	for k in 30:
+		pts.append(Vector3(9.0 + rng.randf_range(-4.0, 4.0), 0, 122.5 + rng.randf_range(0, 4.5)))
+	var xs := []
+	for i in pts.size():
+		var p: Vector3 = pts[i]
+		var deep := float(i) / pts.size()
+		var side := Vector3(0, 0, 1) if i < 26 else Vector3(1, 0, 0)
+		var sgn := 1.0 if rng.randf() < 0.5 else -1.0
+		var w := wall_at(Vector3(p.x, 0, p.z), side * sgn, 0.02)
+		var y: float = level.floor_y(w.x, w.z) + rng.randf_range(0.05, 0.9)
+		var n := rng.randi_range(2, 5)
+		for j in n:
+			var s := rng.randf_range(0.015, 0.045) * (0.6 + deep * 1.4)
+			var ln := s * rng.randf_range(3.0, 7.0)
+			var b := Basis.from_euler(Vector3(rng.randf_range(-0.9, 0.9), rng.randf() * TAU, rng.randf_range(-0.9, 0.9)))
+			b = Basis(b.x, b.y, b.z)
+			var dir := (-side * sgn + Vector3(0, rng.randf_range(-0.3, 0.6), 0) + b.x * 0.3).normalized()
+			var basis := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(s, ln, s))
+			xs.append(Transform3D(basis, w + Vector3(0, y - w.y, 0) + dir * ln * 0.35))
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.6
+	cm.bottom_radius = 1.0
+	cm.height = 1.0
+	cm.radial_segments = 6                    # prisma hexagonal: el habito real del berilo
+	cm.rings = 1
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = cm
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = crystal_mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	for p in [Vector3(16.0, 0.5, 111.0), Vector3(9.0, 0.6, 117.0), Vector3(9.0, 0.8, 124.5)]:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.16, 0.12)
+		l.light_energy = 0.22
+		l.omni_range = 4.0
+		l.position = onf(p) + Vector3(0, p.y, 0)
+		add_child(l)
+		crystal_lights.append([l, 0.22])
+	# final de la grieta: un hueco en el piso de la camara natural con una escalera de madera muy vieja
+	var hp := onf(Vector3(9.0, 0, 125.4))
+	var hole := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.75
+	hm.bottom_radius = 0.75
+	hm.height = 0.02
+	hole.mesh = hm
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0, 0, 0)
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hole.material_override = black
+	hole.position = hp + Vector3(0, 0.02, 0)
+	add_child(hole)
+	if not ResourceLoader.exists("res://models/polyhaven/wooden_ladder_02/wooden_ladder_02_1k.gltf"):
+		var lad: Node3D = level._ladder(hp + Vector3(0, -2.6, -0.45), 3.2, 0.0)
+		for mi in lad.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = P.mats["M_wood_old"]
+	var sb: StaticBody3D = level._inter(hp, Vector3(1.4, 0.6, 1.4), {"kind": "deep", "name": "escalera de madera"}, false)
+	var _s = sb
+	# viento frio que sube del hueco
+	var bub := _steam(self, hp + Vector3(0, -0.2, 0), 0.7)
+	bub.amount = 5
+	# cuerpo invisible para el derrumbe que tapa la grieta detras del jugador (se activa en el evento)
+	crawl_body = StaticBody3D.new()
+	crawl_body.collision_layer = 0
+	var ccs := CollisionShape3D.new()
+	var cbs := BoxShape3D.new()
+	cbs.size = Vector3(1.2, 2.0, 3.0)
+	ccs.shape = cbs
+	ccs.position = Vector3(0, 1.0, 0)
+	crawl_body.add_child(ccs)
+	crawl_body.position = onf(Vector3(22.0, 0, 111.0))
+	add_child(crawl_body)
+
+
+# ------------------------------------------------------------------ EQUIPAMIENTO EXTRA (que cada sala se sienta usada)
+func _extras() -> void:
+
+	# --- TALLER: viga con tecle sobre el scoop, neumatico de repuesto, bateas con tambores, lineas pintadas
+	var beam_z := 38.6
+	var cy := ceil_at(100.0, beam_z)
+	_flat_box(Vector3(9.0, 0.3, 0.16), Vector3(99.5, cy - 0.35, beam_z), P.mats["M_sodio"])
+	for x in [95.2, 103.8]:
+		_flat_box(Vector3(0.2, 0.06, 0.4), Vector3(x, cy - 0.17, beam_z), P.mats["M_steel_dark"])
+		_flat_box(Vector3(0.03, 0.2, 0.03), Vector3(x, cy - 0.05, beam_z), P.mats["M_galv"])
+	if P.has("polea"):
+		var hoist := _sp("polea", Vector3(101.0, cy - 0.75, beam_z), 0.0)
+		var _h = hoist
+	_flat_box(Vector3(0.02, 1.0, 0.02), Vector3(101.0, cy - 1.4, beam_z), P.mats["M_steel_dark"])
+	level._sign("CARGA MÁX. 5 t", Vector3(97.0, cy - 0.35, beam_z + 0.085), 0.0, Color(0.1, 0.1, 0.1), 48, 0.0012, false)
+	var tire := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.78
+	tm.bottom_radius = 0.78
+	tm.height = 0.58
+	tm.radial_segments = 28
+	tire.mesh = tm
+	tire.material_override = P.mats["M_rubber"]
+	var tw := wall_at(Vector3(99, 0, 44), Vector3.RIGHT, 0.32)
+	tire.position = onf(Vector3(tw.x - 0.1, 0, 46.5)) + Vector3(0, 0.78, 0)
+	tire.rotation = Vector3(0, 0, PI * 0.5 - 0.12)
+	add_child(tire)
+	_col_box(Vector3(0.6, 1.56, 1.56), tire.position)
+	var sp := onf(Vector3(tw.x - 0.85, 0, 41.2))
+	_flat_box(Vector3(1.65, 0.28, 1.65), sp + Vector3(0, 0.14, 0), P.mats["M_sodio"])
+	_col_support(Vector3(1.65, 1.2, 1.65), sp + Vector3(0, 0.6, 0))
+	for k in 4:
+		P.spawn("tambor", self, sp + Vector3(-0.4 + (k % 2) * 0.8, 0.28, -0.4 + (k / 2) * 0.8), rng.randf() * TAU)
+	level._sign("BATEA ANTIDERRAME", sp + Vector3(-0.63, 0.2, 0), -PI * 0.5, Color(0.1, 0.1, 0.1), 40, 0.0011, false)
+	for z in [36.6, 40.8]:
+		_decal("decal_rayas", onf(Vector3(100.5, 0, z)), Vector3(9.0, 0.5, 0.12), Vector3.ZERO, 0.8, Color(0.95, 0.75, 0.2))
+	level._sign("TALLER DE MANTENCIÓN  ·  SCOOP Y EQUIPOS", Vector3(wall_at(Vector3(99, 0, 42), Vector3.LEFT, 0.06).x, level.floor_y(92, 42) + 3.0, 39.6), PI * 0.5, Color(0.92, 0.8, 0.45), 64, 0.0012, true, "wall")
+	# --- COMEDOR: segunda mesa con sillas plegables, dispensador de agua, basurero, perchero con chaquetas
+	var t2 := onf(Vector3(66.8, 0, 51.0))
+	_sp("mesa_comedor", t2, PI * 0.5, true)
+	for k in 4:
+		var side := 1.0 if k < 2 else -1.0
+		var ch := _sp("silla_plegable", onf(t2 + Vector3(side * 0.75, 0, -0.5 + (k % 2) * 1.0)), PI * 0.5 * side + rng.randf_range(-0.2, 0.2))
+		var _c = ch
+	_sp("taza", t2 + Vector3(0.1, 0.76, 0.3), 0.4)
+	_sp("libreta", t2 + Vector3(-0.15, 0.76, -0.4), 0.2)
+	var sz := wall_at(Vector3(64.5, 0, 51), Vector3.BACK, 0.35).z
+	_sp("dispensador", onf(Vector3(67.6, 0, sz - 0.1)), 0.0, true)
+	_sp("basurero", onf(Vector3(68.5, 0, sz - 0.15)), 0.3, true)
+	var nzw := wall_at(Vector3(64.5, 0, 51), Vector3.FORWARD, 0.06).z
+	var ry: float = level.floor_y(66, 48) + 1.75
+	_flat_box(Vector3(1.6, 0.05, 0.05), Vector3(66.6, ry, nzw + 0.06), P.mats["M_steel_dark"])
+	# perchero apernado: dos brazos del riel al muro real, con su placa
+	for bx in [65.95, 67.25]:
+		var wh = level.rock_hit(Vector3(bx, ry, nzw + 0.4), Vector3(bx, ry, nzw - 1.5))
+		var wz: float = (wh as Vector3).z if wh != null else nzw
+		var ln: float = maxf(0.04, nzw + 0.06 - wz)
+		_flat_box(Vector3(0.03, 0.04, ln), Vector3(bx, ry, wz + ln * 0.5), P.mats["M_steel_dark"])
+		_flat_box(Vector3(0.08, 0.14, 0.01), Vector3(bx, ry, wz + 0.005), P.mats["M_steel_dark"])
+	for k in 3:
+		var jk := _sp("chaqueta", Vector3(66.0 + k * 0.55, level.floor_y(66, 48) + 1.72, nzw + 0.2), PI)
+		var _j = jk
+	# --- SUBESTACION: bandejas de cables del transformador a los tableros, alfombra dielectrica, CO2
+	var nz := wall_at(Vector3(100.5, 0, 69), Vector3.FORWARD, 0.45).z
+	var ty: float = level.floor_y(100.5, 69) + 3.2
+	var x := 98.0
+	while x <= 104.0:
+		_batch("bandeja", Transform3D(Basis.IDENTITY, Vector3(x, ty, nz + 0.6)))
+		x += 1.0
+	for xx in [98.5, 101.0, 103.5]:
+		_flat_box(Vector3(0.012, ceil_at(xx, nz + 0.6) - ty, 0.012), Vector3(xx, (ty + ceil_at(xx, nz + 0.6)) * 0.5, nz + 0.6), P.mats["M_galv"])
+	_flat_box(Vector3(0.06, ty - level.floor_y(98.5, nz) - 2.0, 0.06), Vector3(98.5, (ty + level.floor_y(98.5, nz) + 2.0) * 0.5, nz + 0.3), P.mats["M_steel_dark"])
+	var mat_rb := MeshInstance3D.new()
+	var mbm := BoxMesh.new()
+	mbm.size = Vector3(3.2, 0.012, 1.0)
+	mat_rb.mesh = mbm
+	mat_rb.material_override = P.textured("fabric", Color(0.08, 0.08, 0.075), 0.95, 0.0, 3.0)
+	mat_rb.position = onf(Vector3(100.0, 0, nz + 1.0)) + Vector3(0, 0.006, 0)
+	add_child(mat_rb)
+	_sp("tablero_energia", onf(Vector3(100.6, 0, nz + 0.05)), PI, true)
+	_sp("extintor", onf(Vector3(105.0, 0, nz + 0.3)), PI)
+	# --- GEOLOGIA: tarimas con cajas de muestras esperando subir, sacos de muestras
+	for k in 3:
+		var pp := onf(Vector3(60.3 + k * 1.15, 0, 90.4))
+		_flat_box(Vector3(1.0, 0.14, 0.8), pp + Vector3(0, 0.07, 0), P.mats["M_wood_old"])
+		for j in 2:
+			_sp("caja_muestras", pp + Vector3(0, 0.14 + j * 0.102, 0), rng.randf_range(-0.05, 0.05))
+		_col_support(Vector3(1.0, 0.4, 0.8), pp + Vector3(0, 0.2, 0))
+	# --- ESTACION: tarima de madera bajo las cajas de carga
+	_flat_box(Vector3(2.0, 0.14, 0.9), onf(Vector3(77.0, 0, 26.9)) + Vector3(0, 0.07, 0), P.mats["M_wood_old"])
+
+
+# ------------------------------------------------------------------ MODELOS ESCANEADOS CC0 (Poly Haven)
+## Objetos reales escaneados (licencia CC0, RECURSOS/polyhaven_modelos/LICENCIA.txt): herramientas, sacos de
+## cemento para reparar el shotcrete, bidones, botas de goma, cajas plasticas, botiquin, escalera de madera...
+var _ph_cache := {}
+
+
+func _ph(id: String, pos: Vector3, rot_y := 0.0, k := 1.0, tilt := Vector3.ZERO) -> Node3D:
+	var path := "res://models/polyhaven/%s/%s_1k.gltf" % [id, id]
+	if not ResourceLoader.exists(path):
+		return null
+	if not _ph_cache.has(id):
+		_ph_cache[id] = load(path)
+	var n: Node3D = (_ph_cache[id] as PackedScene).instantiate()
+	add_child(n)
+	n.position = pos
+	n.rotation = Vector3(tilt.x, rot_y, tilt.z)
+	n.scale = Vector3.ONE * k
+	n.set_meta("ph", id)
+	return n
+
+
+func _polyhaven() -> void:
+	if "--sinph" in OS.get_cmdline_user_args():
+		return
+	# --- taller: carro de herramientas junto al banco, cajonera, llaves sobre el banco, combo y aceite
+	var nz := wall_at(Vector3(99, 0, 40), Vector3.FORWARD, 0.4).z
+	_ph("tool_cart", onf(Vector3(98.9, 0, nz + 0.75)), PI + 0.2)
+	_ph("metal_tool_chest", onf(Vector3(101.3, 0, nz + 0.35)), 0.0)
+	var ws := onf(Vector3(97.0, 0, nz + 0.45))
+	_ph("pipe_wrench", ws + Vector3(0.1, 0.905, 0.12), 1.2)
+	_ph("screwdrivers_02", ws + Vector3(-0.15, 0.905, 0.18), 0.4)
+	_ph("sledgehammer_01", onf(Vector3(102.5, 0, 41.8)) + Vector3(0, 0.02, 0), 0.7, 1.0, Vector3(0, 0, PI * 0.5))
+	_ph("oil_tin", onf(Vector3(99.2, 0, 40.4)), 0.3)
+	_ph("metal_jerrycan", onf(Vector3(103.0, 0, 44.0)), -0.6)
+	# sacos de cemento para reparar el shotcrete, apilados en el rincon suroeste del taller
+	var cb := onf(Vector3(93.4, 0, 48.2))
+	for i in 7:
+		var row := 0 if i < 4 else (1 if i < 6 else 2)
+		var col := i if i < 4 else (i - 4 if i < 6 else 0)
+		_ph("cement_bag", cb + Vector3(col * 0.48 + row * 0.24, row * 0.13, rng.randf_range(-0.03, 0.03)), PI * 0.5 + rng.randf_range(-0.12, 0.12))
+	_col_support(Vector3(2.0, 0.45, 0.7), cb + Vector3(0.72, 0.22, 0))
+	# --- estacion: cajas plasticas apiladas y una caja electrica al lado del telefono
+	for k in 3:
+		_ph("plastic_crate_01", onf(Vector3(84.6, 0, 26.9)) + Vector3(0, k * 0.27, 0), rng.randf_range(-0.08, 0.08))
+	# --- comedor: termo, bidon de agua junto al dispensador, botas de goma bajo los casilleros, bolsa de basura
+	var sz := wall_at(Vector3(64.5, 0, 51), Vector3.BACK, 0.35).z
+	_ph("plastic_bottle_gallon", onf(Vector3(67.0, 0, sz - 0.25)), 0.4)
+	_ph("trashbag", onf(Vector3(69.0, 0, sz - 0.3)), 1.1)
+	_ph("modified_thermos", onf(Vector3(66.8, 0, 51.0)) + Vector3(-0.1, 0.76, -0.55), 0.8)
+	var lz := wall_at(Vector3(64.5, 0, 51), Vector3.FORWARD, 0.3).z
+	for k in 3:
+		_ph("rubber_boots", onf(Vector3(60.6 + k * 1.3, 0, lz + 0.75)), rng.randf_range(-0.4, 0.4))
+	# --- cruce 4 y refugio: botiquin de emergencia en el piso, junto a la camilla
+	_ph("medical_box", onf(Vector3(wall_at(Vector3(81, 0, 66.5), Vector3.RIGHT, 0.5).x, 0, 65.6)), PI * 0.5)
+	# --- frente: foco portatil apuntando a la frente, latas de spray de topografia y un combo
+	_ph("portable_searchlight", onf(Vector3(35.0, 0, 110.2)), -PI * 0.5)
+	_ph("spray_paint_bottles", onf(Vector3(28.4, 0, 108.9)), 0.6)
+	_ph("sledgehammer_01", onf(Vector3(30.2, 0, 113.6)) + Vector3(0, 0.02, 0), 2.0, 1.0, Vector3(0, 0, PI * 0.5))
+	# --- fondo de la grieta: escalera de madera vieja apoyada en el borde del hueco
+	_ph("wooden_ladder_02", onf(Vector3(9.0, 0, 125.4)) + Vector3(0, -2.4, -0.55), 0.0, 1.0, Vector3(-0.18, 0, 0))
+
+
+# ------------------------------------------------------------------ SONIDOS DE AMBIENTE
+func _sounds640() -> void:
+	# goteo en el sumidero y el soplido del aire en la grieta; el resto lo pone level.gd
+	_emitter("viento_grieta", Vector3(22.0, 0.8, 111.0), -14.0, 14.0, 1.0)
+	_emitter("viento_grieta", Vector3(9.0, 0.8, 120.0), -12.0, 14.0, 0.85)
+	if ResourceLoader.exists("res://audio/zumbido.wav"):
+		_emitter("zumbido", Vector3(21.0, 0.8, 124.0), -24.0, 16.0, 0.7)
+
+
+# ------------------------------------------------------------------ INTERACCION
+func use(world, f: Node, data: Dictionary) -> bool:
+	world_ref = world
+	match String(data.get("kind", "")):
+		"note":
+			world.open_note(data)
+			return true
+		"take":
+			var it := String(data["item"])
+			world.give(it)
+			world.play("nuevo_objeto", -4.0)
+			world.ui.toast("Tomaste: " + String(world.ITEMS[it]["n"]), 3.0)
+			var on: Node = f.get_meta("outline_node") if f.has_meta("outline_node") else null
+			world.set_focus(f, null)
+			world.player.focus = null
+			if on != null:
+				on.queue_free()
+			f.queue_free()
+			return true
+		"phone":
+			world.play3d("tecla", (f as Node3D).global_position, -8.0)
+			if phone_ring != null:
+				phone_ring.stop()
+			if ev.get("phone_rang", false) and not ev.get("phone_answered", false):
+				ev["phone_answered"] = true
+				world.ui.toast("Levantas el auricular. La línea está abierta y se oye un eco grande, como de una sala vacía. Alguien respira muy despacio, y después cortan.", 7.0)
+			else:
+				world.ui.toast("Marcas la superficie, anexo 100. Suena ocupado. Marcas otra vez y lo mismo.", 4.5)
+			return true
+		"radio":
+			world.play3d("estatica", (f as Node3D).global_position, -8.0, 1.1)
+			if ev.get("radio_spoke", false):
+				world.ui.toast("Aprietas el botón: «Aquí el jefe de mina, ¿me copian?». Solo vuelve estática del canal 4.", 5.0)
+			else:
+				_radio_voice()
+			return true
+		"refuge":
+			world.play3d("golpes_metal", (f as Node3D).global_position + Vector3(0, 1.2, 0), -4.0, 1.1)
+			world.ui.toast("Golpeas tres veces la puerta del refugio. Nadie responde. La manilla está trabada desde adentro y por el visor solo se ve el reflejo de tu lámpara.", 6.0)
+			return true
+		"power":
+			_power_panel(world)
+			return true
+		"g7door":
+			if power:
+				return true
+			world.play3d("cerrojo", (f as Node3D).global_position + Vector3(0, 1.2, 0), -6.0, 0.8)
+			world.ui.toast("La puerta de ventilación es neumática y sin energía no se mueve. El tablero de la puerta dice: ALIMENTADOR -640 BLOQUEADO.", 5.0)
+			if world.objective == "" or world.objective.begins_with("Averigua"):
+				world.objective = "Repón la energía del nivel en la subestación"
+			return true
+		"blackbox":
+			_blackbox(world)
+			return true
+		"deep":
+			world.go_deep()
+			return true
+	if String(data.get("kind", "")) in ["screen", "terminal"]:
+		return false                      # pantallas y terminal son de la estacion de arriba (base.gd)
+	return super.use(world, f, data)
+
+
+func prompt_for(data: Dictionary) -> String:
+	match String(data.get("kind", "")):
+		"note", "phone", "radio", "refuge", "blackbox", "take":
+			return "[E] " + String(data["name"])
+		"power":
+			return "[E] " + ("Alimentador repuesto" if power else String(data["name"]))
+		"g7door":
+			return "" if power else "[E] Puerta de ventilación G7 (sin energía)"
+		"deep":
+			return "[E] Bajar por la escalera de madera"
+	if String(data.get("kind", "")) in ["screen", "terminal"]:
+		return ""
+	return super.prompt_for(data)
+
+
+func _radio_voice() -> void:
+	var w = world_ref
+	ev["radio_spoke"] = true
+	w.play3d("estatica", radio_node.global_position, -2.0, 1.0)
+	w.start_dialog(null, ["(estática)", "¿Jefe? ¿Jefe, me copia? Habla Paz...", "Estoy pasado la frente, en algo así como una mina vieja. Hay marcos de madera y rieles chicos.",
+			"No encuentro a los demás. Se escucha agua por todos lados, y algo más...", "(estática)"], Callable(), "RADIO · CANAL 4")
+
+
+func _blackbox(w) -> void:
+	w.play3d("tecla", Vector3(44.0, 0.2, 112.2), -6.0, 0.9)
+	w.start_dialog(null, [
+		"[03:09:40] Carga de la frente G7 conectada. Cuadrilla en el refugio de tronadura.",
+		"[03:10:02] Disparo. Vibración dentro de lo esperado.",
+		"[03:10:51] Eco de retorno con 1,4 s de retraso. Hay una cavidad detrás de la frente que el georradar no marcó.",
+		"[03:11:30] R. GALEN: «Nadie se acerca hasta que se asiente el polvo.»",
+		"[03:11:58] T. PAZ: «Hay madera atrás, miren. Son marcos viejos.»",
+		"[03:12:04] Golpes desde el otro lado de la roca, tres, separados por cuatro segundos.",
+		"[03:12:09] S. OPALINSKI: «... ¿escucharon eso?»",
+		"[03:12:11] Caída de roca sobre la unidad. Falla de alimentación. Fin del registro.",
+	], func():
+		if w.objective.begins_with("Averigua") or w.objective.begins_with("Revisa"):
+			w.objective = "Busca por dónde siguió la cuadrilla"
+		, "REGISTRO DE PERFO-2")
+
+
+func _power_panel(w) -> void:
+	if power:
+		w.ui.toast("El alimentador está repuesto. El amperímetro tiembla un poco más de lo normal.", 4.0)
+		return
+	var lock := get_node_or_null("candado")
+	if lock != null and not ev.has("lock_cut"):
+		if not w.inventory.has("cizalla"):
+			w.ui.toast("El alimentador tiene el candado y la tarjeta de Litvak: «No operar, 03:05». Necesitas algo para cortar el candado.", 5.5)
+			w.objective = "Busca algo para cortar el candado de Litvak"
+			return
+		ev["lock_cut"] = true
+		w.play3d("cerrojo", lock.global_position, -4.0, 1.4)
+		lock.queue_free()
+		var tg := get_node_or_null("tarjeta")
+		if tg != null:
+			tg.queue_free()
+		w.ui.toast("Cortas el candado de Litvak. El cartel de al lado dice que nadie saca el candado de otro, y lo sabes.", 5.5)
+		return
+	if not w.inventory.has("empalme"):
+		w.ui.toast("El cable de salida está quemado en la bornera. Hace falta un empalme: cable de cobre y cinta aislante.", 5.5)
+		w.objective = "Arma un empalme (cable + cinta) para el alimentador"
+		return
+	w.take("empalme")
+	w.play3d("breaker", Vector3(98.5, 1.2, 66.0), 0.0, 0.9)
+	w.ui.toast("Puenteas la bornera con el empalme y subes la palanca del alimentador.", 4.0)
+	power_on(w)
+
+
+## Energia: las luces del nivel se prenden por tramos alejandose de la subestacion, arranca el ventilador
+## y la puerta de la galeria 7 sube. El analizador registra el aire nuevo.
+func power_on(w) -> void:
+	power = true
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color(0.95, 0.96, 1.0)
+	lamp_mat.emission_energy_multiplier = 3.0
+	var src := Vector3(98.5, 0, 66.0)
+	var order := plights.duplicate()
+	order.sort_custom(func(a, b): return (a[2] as Vector3).distance_to(src) < (b[2] as Vector3).distance_to(src))
+	for i in order.size():
+		var item: Array = order[i]
+		get_tree().create_timer(0.25 + (item[2] as Vector3).distance_to(src) * 0.045).timeout.connect(func():
+			(item[0] as Light3D).visible = true
+			if i % 4 == 0:
+				w.play3d("fluorescente", item[2], -14.0, randf_range(0.9, 1.1)))
+	w.play3d("transformador", Vector3(103.5, 1.0, 65.0), -6.0)
+	ev["fan_on"] = true
+	get_tree().create_timer(3.0).timeout.connect(func():
+		w.play3d("puerta_corredera", Vector3(72.0, 1.5, 111.0), 0.0, 0.7)
+		var tw := create_tween()
+		tw.tween_property(g7_door, "position:y", g7_door.position.y + 3.2, 4.0).set_trans(Tween.TRANS_SINE)
+		g7_col.disabled = true)
+	w.objective = "Ve a la frente de la galeria 7"
+
+
+# ------------------------------------------------------------------ EVENTOS
+func _process(d: float) -> void:
+	t_acc += d
+	var w = level.world
+	if w == null or w.player == null or not w.in_mine or w.zone != 1:
+		return
+	world_ref = w
+	var pp: Vector3 = w.player.global_position
+	# luces de emergencia: tenues, alguna parpadea; velas que tiemblan
+	for e in emerg:
+		var l: Light3D = e[0]
+		match int(e[2]):
+			1:
+				l.light_energy = float(e[1]) * (0.0 if fmod(t_acc + float(e[3]), 3.7) < 0.12 else 1.0)
+			2:
+				l.light_energy = float(e[1]) * (0.8 + 0.2 * sin(t_acc * 13.0 + float(e[3])) + 0.1 * sin(t_acc * 31.0))
+	# cristales: el brillo late lento (como algo que respira)
+	var pulse := 0.6 + 0.4 * sin(t_acc * 0.9)
+	crystal_mat.emission_energy_multiplier = 0.06 + 0.22 * pulse
+	for cl in crystal_lights:
+		(cl[0] as Light3D).light_energy = float(cl[1]) * (0.6 + 0.6 * pulse)
+	# ventilador
+	if ev.get("fan_on", false):
+		fan_speed = minf(1.0, fan_speed + d * 0.12)
+		if fan_rotor != null:
+			fan_rotor.rotate_object_local(Vector3.BACK, d * fan_speed * 28.0)
+		if fan_snd != null:
+			fan_snd.volume_db = lerpf(-60.0, -6.0, fan_speed)
+			fan_snd.pitch_scale = 0.4 + fan_speed * 0.6
+	# 1) la jaula cruje y su luz se corta cuando uno se aleja por primera vez
+	if not ev.has("cage") and pp.z > 35.0:
+		ev["cage"] = true
+		w.play3d("metal_cruje", cage_node.global_position + Vector3(0, 4.0, 0), -10.0, 0.9)
+		get_tree().create_timer(1.3).timeout.connect(func(): cage_light.visible = false)
+	# 2) radio del comedor: habla sola al entrar
+	if not ev.has("radio_spoke") and pp.x < 69.5 and pp.z > 47.0 and pp.z < 55.0:
+		_radio_voice()
+	# 3) golpes en el refugio: suenan de lejos y se callan cuando uno llega
+	if not ev.has("knock") and pp.distance_to(Vector3(63.0, 1.0, 69.0)) < 17.0:
+		ev["knock"] = true
+		knock_snd = AudioStreamPlayer3D.new()
+		knock_snd.stream = load("res://audio/golpes_metal.wav")
+		knock_snd.volume_db = 2.0
+		knock_snd.unit_size = 5.0
+		knock_snd.max_distance = 30.0
+		knock_snd.bus = "Cueva"
+		add_child(knock_snd)
+		knock_snd.global_position = Vector3(58.0, 1.3, 69.0)
+		knock_snd.play()
+	# los golpes se callan en seco si uno llega a la puerta
+	if knock_snd != null and knock_snd.playing and pp.distance_to(Vector3(60.0, 1.0, 69.0)) < 5.5:
+		knock_snd.stop()
+	# 4) el casco del estante del taller se cae
+	# (solo cuando uno esta dentro del taller y lo mira; si se acerca mucho sin mirarlo, cae igual a su espalda)
+	if not ev.has("helmet") and falling_helmet != null and pp.x > 93.5 and pp.z < 49.0 and pp.z > 35.0:
+		world_ref = w
+		var to_h: Vector3 = falling_helmet.global_position - w.player.cam.global_position
+		var fwd: Vector3 = -w.player.cam.global_transform.basis.z
+		var seen: bool = to_h.length() < 9.0 and fwd.dot(to_h.normalized()) > 0.9
+		ev["helmet_t"] = float(ev.get("helmet_t", 0.0)) + d
+		if seen or to_h.length() < 2.2 or float(ev["helmet_t"]) > 14.0:
+			ev["helmet"] = true
+			get_tree().create_timer(0.35 if seen else 0.9).timeout.connect(func():
+				falling_helmet.freeze = false
+				falling_helmet.sleeping = false
+				# se resbala hacia el borde de la repisa y vuelca (como si algo lo hubiera rozado)
+				var out := Vector3(1, 0, 1).normalized()
+				falling_helmet.linear_velocity = out * 0.95 + Vector3(0, 0.2, 0)
+				falling_helmet.angular_velocity = Vector3(out.z, 0, -out.x) * 3.0 + Vector3(0, 0.5, 0))
+	# 5) algo chapotea en el sumidero, detras de uno
+	if not ev.has("splash") and pp.z > 84.0 and pp.x > 97.0 and pp.x < 110.0:
+		ev["splash"] = true
+		get_tree().create_timer(2.2).timeout.connect(func():
+			w.play3d("chapoteo", Vector3(99.0, -0.2, 90.0), -6.0, 0.8)
+			w._ripple(Vector3(99.0, level.WATER_Y, 90.0), 1.0))
+	# 6) pasos que repiten los tuyos en el tramo sur de la galeria (se callan si te detienes)
+	if not ev.has("echo") and pp.z > 78.0 and pp.z < 100.0 and absf(pp.x - 81.0) < 2.0:
+		ev["echo"] = true
+		echo_left = 9.0
+	if echo_left > 0.0:
+		echo_left -= d
+		echo_t -= d
+		var moving: bool = Vector2(w.player.velocity.x, w.player.velocity.z).length() > 1.0
+		if moving and echo_t <= 0.0:
+			echo_t = 0.62
+			var behind: Vector3 = pp + Vector3(0, 0, -7.0)
+			get_tree().create_timer(0.3).timeout.connect(func(): w.play3d("step_conc_%d" % (randi() % 4), behind, -13.0, 0.92))
+	# 7) con energia: el tramo del cruce se apaga dos segundos cuando uno pasa (y vuelve)
+	if power and not ev.has("flicker") and pp.distance_to(Vector3(81, 1, 69)) < 3.0:
+		ev["flicker"] = true
+		flick_t = 2.2
+		w.play3d("interruptor", Vector3(81, 3.0, 69), -12.0, 0.6)
+	if flick_t > 0.0:
+		flick_t -= d
+		for pl in plights:
+			if (pl[2] as Vector3).distance_to(Vector3(81, 3, 69)) < 22.0:
+				(pl[0] as Light3D).visible = flick_t <= 0.0
+		lamp_mat.emission_energy_multiplier = 0.0 if flick_t > 0.0 else 3.0
+	# 8) la lampara del casco tirado mas cercana se apaga justo al llegar
+	for lp in lamps_floor:
+		if lp[2] and (lp[0] as Node3D).global_position.distance_to(pp) < 1.8 and not ev.has("lamp_off"):
+			ev["lamp_off"] = true
+			lp[2] = false
+			var l2: SpotLight3D = lp[1]
+			var tw := create_tween()
+			tw.tween_property(l2, "light_energy", 0.2, 0.15)
+			tw.tween_property(l2, "light_energy", 1.4, 0.08)
+			tw.tween_property(l2, "light_energy", 0.0, 0.6)
+	# 9) el telefono del pique suena una vez cuando vuelves a la estacion
+	if not ev.has("phone_rang") and ev.has("radio_spoke") and pp.z < 36.0 and pp.distance_to(phone_node.global_position) > 4.0:
+		ev["phone_rang"] = true
+		phone_ring = AudioStreamPlayer3D.new()
+		phone_ring.stream = load("res://audio/telefono.wav") if ResourceLoader.exists("res://audio/telefono.wav") else load("res://audio/alarma.wav")
+		phone_ring.volume_db = -10.0
+		phone_ring.pitch_scale = 1.6
+		phone_ring.unit_size = 3.0
+		add_child(phone_ring)
+		phone_ring.global_position = phone_node.global_position
+		phone_ring.play()
+	if phone_ring != null and phone_ring.playing and pp.distance_to(phone_node.global_position) < 2.5:
+		phone_ring.stop()
+	# 10) la grieta: rocas que caen detras, a mitad de camino
+	if plug_open and not crawl_fall and pp.x < 15.0 and pp.z < 113.0:
+		crawl_fall = true
+		_crawl_collapse(w)
+	# el foco a bateria de la caverna se apaga cuando uno va por la mitad del agua, y vuelve tres segundos despues
+	if not ev.has("led") and cav_led != null and pp.x < 54.0 and pp.x > 46.0 and pp.z > 108.0 and pp.z < 116.0:
+		ev["led"] = true
+		var tw2 := create_tween()
+		tw2.tween_property(cav_led, "light_energy", 0.4, 0.08)
+		tw2.tween_property(cav_led, "light_energy", 4.4, 0.06)
+		tw2.tween_property(cav_led, "light_energy", 0.0, 0.25)
+		tw2.tween_interval(3.2)
+		tw2.tween_property(cav_led, "light_energy", 1.5, 0.1)
+		tw2.tween_property(cav_led, "light_energy", 0.0, 0.1)
+		tw2.tween_property(cav_led, "light_energy", 4.4, 0.4)
+		w.play3d("breaker", cav_led.global_position, -16.0, 1.4)
+	_breath(w, pp)
+	# gotas del techo que caen sobre el casco cuando uno se para bajo una gotera
+	if fmod(t_acc, 0.5) < d:
+		for gp in level._drip_spots():
+			var dp := Vector2(gp.x * CELL + 0.4, gp.y * CELL - 0.3)
+			if Vector2(pp.x, pp.z).distance_to(dp) < 1.3 and randf() < 0.18:
+				# golpe seco de la gota en la visera de plastico del casco (Pixabay, recortes en audio/gota_casco_*)
+				w.play("gota_casco_%d" % (randi() % 4 + 1), -9.0, randf_range(0.92, 1.08))
+				w.ui.droplet()
+				break
+
+
+func _crawl_collapse(w) -> void:
+	w.play3d("rocas_caen", Vector3(21.0, 0.8, 111.0), 0.0, 0.85)
+	w.play3d("grava_cae", Vector3(20.0, 0.8, 111.0), -2.0, 0.9)
+	w.player.shake(0.5)
+	crawl_body.collision_layer = 1
+	for i in 7:
+		var p := onf(Vector3(21.4 + rng.randf_range(-0.6, 0.6), 0, 111.0 + rng.randf_range(-1.1, 1.1)))
+		var rk := MeshInstance3D.new()
+		rk.mesh = level.boulder_mesh(800 + i, rng.randf_range(0.5, 0.8))
+		rk.material_override = level.mats["rock"]
+		add_child(rk)
+		rk.position = p + Vector3(0, 1.6, 0)
+		rk.rotation = Vector3(rng.randf() * 3, rng.randf() * 3, 0)
+		var tw := create_tween()
+		tw.tween_interval(i * 0.07)
+		tw.tween_property(rk, "position:y", p.y + rng.randf_range(0.15, 0.7), 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	var dust := dust_node(Vector3(1.5, 0.6, 1.4), 120)
+	dust.position = Vector3(19.0, level.floor_y(19, 111) + 0.6, 111.0)
+	add_child(dust)
+	w.ui.toast("La grieta se derrumbó detrás de ti. Ya no hay vuelta por aquí.", 5.0)
+	w.objective = "Sigue por la grieta"
+
+
+## Aliento visible en el frio de la grieta (vaho que sale de la camara al respirar)
+func _breath(w, pp: Vector3) -> void:
+	var cold := pp.x < 26.0 and pp.z > 108.0
+	if breath == null:
+		var pm := ParticleProcessMaterial.new()
+		pm.direction = Vector3(0, 0.2, -1)
+		pm.spread = 18.0
+		pm.initial_velocity_min = 0.25
+		pm.initial_velocity_max = 0.4
+		pm.gravity = Vector3(0, 0.03, 0)
+		pm.scale_min = 0.5
+		pm.scale_max = 1.2
+		var sc := Curve.new()
+		sc.add_point(Vector2(0, 0.3))
+		sc.add_point(Vector2(1, 1.0))
+		var stx := CurveTexture.new()
+		stx.curve = sc
+		pm.scale_curve = stx
+		var cr := Gradient.new()
+		cr.set_color(0, Color(1, 1, 1, 0.0))
+		cr.add_point(0.25, Color(1, 1, 1, 0.07))
+		cr.set_color(cr.get_point_count() - 1, Color(1, 1, 1, 0.0))
+		var ct := GradientTexture1D.new()
+		ct.gradient = cr
+		pm.color_ramp = ct
+		breath = GPUParticles3D.new()
+		breath.process_material = pm
+		breath.draw_pass_1 = soft_particle_mat(Color(0.9, 0.92, 0.95, 0.5), 0.06)[1]
+		breath.amount = 10
+		breath.lifetime = 1.6
+		breath.explosiveness = 0.85
+		breath.local_coords = false
+		breath.emitting = false
+		w.player.cam.add_child(breath)
+		breath.position = Vector3(0, -0.16, -0.32)
+	# una exhalacion cada ~3,2 s (mas seguido si se esta sin aliento)
+	if cold and fmod(t_acc, 3.2) < 0.05 and not breath.emitting:
+		breath.restart()
+		breath.emitting = true
+	# la lampara del casco titila cerca del berilo (la interferencia de la que hablaba Kobel)
+	if cold and w.player.lamp != null and w.player.lamp.visible:
+		var k := 1.0
+		if fmod(t_acc * 1.3, 5.0) < 0.18:
+			k = 0.35 + 0.4 * sin(t_acc * 70.0)
+		w.player.lamp.light_energy = w.player.lamp.get_meta("e0", w.player.lamp.light_energy) * k if w.player.lamp.has_meta("e0") else w.player.lamp.light_energy
+		if not w.player.lamp.has_meta("e0"):
+			w.player.lamp.set_meta("e0", w.player.lamp.light_energy)
+	elif w.player.lamp != null and w.player.lamp.has_meta("e0"):
+		w.player.lamp.light_energy = w.player.lamp.get_meta("e0")
+
+
+## Llamado por world cuando un trozo de roca termina de caer.
+func on_rock_settled(w) -> void:
+	if plug_open:
+		return
+	if plug_left() == 0:
+		plug_open = true
+		w.play3d("rocas_caen", plug_c + Vector3(-2.0, 0.4, 0), -6.0, 0.7)
+		w.ui.toast("Detrás de las rocas hay una grieta baja que sigue hacia el poniente. Sale aire frío.\nTendrás que pasar agachado (CTRL).", 6.0)
+		w.objective = "Pasa agachado por la grieta"
+
+
+# ------------------------------------------------------------------ AJUSTE FINAL CONTRA LA ROCA REAL
+## La roca tiene relieve (ruido y deformacion) que la grilla no conoce: los objetos puestos con floor_y/wall_at
+## podian quedar flotando unos centimetros o metidos en el muro. Con la fisica ya lista, cada objeto se apoya
+## con rayos en la roca de verdad: los de piso bajan/suben a su apoyo, los de muro se pegan al shotcrete,
+## y lo que estaba encima de un objeto movido se mueve con el.
+const NOFIT := ["luz_lineal", "scoop", "ventilador", "refugio_cont", "container_geo", "gruta", "polea", "chaqueta",
+		"tecle", "roca_tapon", "casco_cae"]
+
+
+func _ray_rock(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, any := false) -> Dictionary:
+	## primer choque de cara frontal contra la roca (o contra cualquier solido si any)
+	var dir := (b - a).normalized()
+	var ex: Array[RID] = []
+	var from := a
+	for i in 10:
+		var q := PhysicsRayQueryParameters3D.create(from, b)
+		q.exclude = ex
+		q.collision_mask = 1
+		var r := space.intersect_ray(q)
+		if r.is_empty():
+			return {}
+		var col: Object = r["collider"]
+		if col != level.terrain_body and not any:
+			ex.append((col as CollisionObject3D).get_rid())
+			continue
+		if (r["normal"] as Vector3).dot(dir) > 0.0:
+			from = (r["position"] as Vector3) + dir * 0.01       # cara trasera: venia desde dentro de la roca
+			continue
+		return r
+	return {}
+
+
+func _vis_aabb(n: Node) -> AABB:
+	var out := AABB()
+	var first := true
+	var list: Array = [n]
+	list.append_array(n.find_children("*", "GeometryInstance3D", true, false))
+	for m in list:
+		if not (m is GeometryInstance3D) or m is Label3D or not (m as Node3D).visible:
+			continue
+		if m is MeshInstance3D and (m as MeshInstance3D).mesh == null:
+			continue
+		var b: AABB = (m as GeometryInstance3D).global_transform * (m as VisualInstance3D).get_aabb()
+		out = b if first else out.merge(b)
+		first = false
+	return out
+
+
+func fit_pass() -> void:
+	var space := get_world_3d().direct_space_state
+	var cands := []
+	for n in get_children():
+		if not (n is Node3D) or n is Light3D or n is Decal or n is CollisionObject3D or n is MultiMeshInstance3D:
+			continue
+		if not (n.has_meta("prop") or n.has_meta("ph")) or n.has_meta("nofit"):
+			continue
+		if String(n.get_meta("prop", "")) in NOFIT:
+			continue
+		var bb := _vis_aabb(n)
+		if bb.size == Vector3.ZERO or bb.size.x > 4.0 or bb.size.z > 4.0:
+			continue
+		cands.append({"n": n, "bb": bb, "dy": 0.0})
+	var n_floor := 0
+	var n_wall := 0
+	for c in cands:
+		var bb: AABB = c["bb"]
+		var y0 := bb.position.y
+		# apoyado en otro objeto (caja dentro de un estante, taza sobre la mesa): no se toca aqui
+		var on_obj := false
+		for o in cands:
+			if o == c:
+				continue
+			var ob: AABB = o["bb"]
+			var cx := bb.get_center()
+			if cx.x > ob.position.x and cx.x < ob.end.x and cx.z > ob.position.z and cx.z < ob.end.z and y0 > ob.position.y + 0.04 and y0 < ob.end.y + 0.06:
+				on_obj = true
+				break
+		if on_obj:
+			continue
+		# piso real bajo la huella: el punto mas alto (asi no se hunde ninguna esquina)
+		var top := -999.0
+		var hits := 0
+		for i in 3:
+			for j in 3:
+				var x := bb.position.x + bb.size.x * (0.15 + 0.35 * i)
+				var z := bb.position.z + bb.size.z * (0.15 + 0.35 * j)
+				var r := _ray_rock(space, Vector3(x, y0 + 0.3, z), Vector3(x, y0 - 1.5, z))
+				if not r.is_empty():
+					top = maxf(top, (r["position"] as Vector3).y)
+					hits += 1
+		# apoyo solido que no es roca (tarima, meson con colision): si esta justo debajo, manda ese
+		var below := _ray_rock(space, bb.get_center() * Vector3(1, 0, 1) + Vector3(0, y0 + 0.03, 0), bb.get_center() * Vector3(1, 0, 1) + Vector3(0, y0 - 0.4, 0), true)
+		if not below.is_empty() and below["collider"] != level.terrain_body:
+			var sy: float = (below["position"] as Vector3).y
+			if absf(sy - y0) < 0.25:
+				top = sy
+		if hits >= 3 and y0 - top > -0.45 and y0 - top < 0.3:
+			var dy := top - y0 + 0.002
+			if absf(dy) > 0.012:
+				(c["n"] as Node3D).global_position.y += dy
+				c["dy"] = dy
+				n_floor += 1
+			continue
+		if hits == 0:
+			top = level.floor_y(bb.get_center().x, bb.get_center().z)
+		if y0 - top < 0.3:
+			continue
+		# objeto de muro: se busca el muro mas cercano y se pega a su punto mas saliente
+		var ctr := bb.get_center()
+		var half := bb.size * 0.5
+		var best_d := Vector3.ZERO
+		var best_gap := 9.0
+		for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+			var along: float = absf(d.dot(half))
+			var u := Vector3(-d.z, 0, d.x)
+			var lat: float = absf(u.dot(half))
+			var gap := 9.0
+			var nh := 0
+			for fu in [-0.6, 0.0, 0.6]:
+				for fy in [-0.6, 0.0, 0.6]:
+					var o: Vector3 = ctr + u * lat * float(fu) + Vector3(0, half.y * float(fy), 0)
+					var st: Vector3 = o - d * (along + 1.2)
+					var r := _ray_rock(space, st, o + d * (along + 0.7))
+					if not r.is_empty():
+						gap = minf(gap, st.distance_to(r["position"]) - (along + 1.2) - along)
+						nh += 1
+			if nh >= 4 and gap < 0.55 and gap > -1.0 and absf(gap) < absf(best_gap):
+				best_gap = gap
+				best_d = d
+		if best_d != Vector3.ZERO and absf(best_gap) > 0.008:
+			(c["n"] as Node3D).global_position += best_d * (best_gap - 0.004)
+			n_wall += 1
+	# lo que estaba encima de un objeto movido baja/sube con el
+	for it in 2:
+		for c in cands:
+			if absf(float(c["dy"])) < 0.001:
+				continue
+			var cb: AABB = c["bb"]
+			for o in cands:
+				if o == c or absf(float(o["dy"])) > 0.001:
+					continue
+				var ob: AABB = o["bb"]
+				var oc := ob.get_center()
+				if oc.x > cb.position.x and oc.x < cb.end.x and oc.z > cb.position.z and oc.z < cb.end.z and ob.position.y > cb.position.y + 0.04 and ob.position.y < cb.end.y + 0.06:
+					(o["n"] as Node3D).global_position.y += float(c["dy"])
+					o["dy"] = c["dy"]
+	# notas de papel clavadas al muro: el dorso de la hoja toca el shotcrete
+	var n_notes := 0
+	for n in get_children():
+		if not n.has_meta("wallnote"):
+			continue
+		var nd := n as Node3D
+		var nrm: Vector3 = nd.global_transform.basis.y.normalized()
+		var bx: Vector3 = nd.global_transform.basis.x.normalized()
+		var bzz: Vector3 = nd.global_transform.basis.z.normalized()
+		var dmin := 9.0
+		var cnt := 0
+		for fx in [-0.09, 0.0, 0.09]:
+			for fz in [-0.12, 0.0, 0.12]:
+				var o: Vector3 = nd.global_position + bx * float(fx) + bzz * float(fz)
+				var r := _ray_rock(space, o + nrm * 0.6, o - nrm * 0.8, true)
+				if not r.is_empty():
+					dmin = minf(dmin, (o + nrm * 0.6).distance_to(r["position"]) - 0.6)
+					cnt += 1
+		if cnt >= 5 and absf(dmin - 0.004) > 0.004:
+			nd.global_position -= nrm * (dmin - 0.004)
+			n_notes += 1
+	print("AJUSTE -640: objetos=%d al piso=%d al muro=%d notas=%d" % [cands.size(), n_floor, n_wall, n_notes])

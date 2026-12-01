@@ -1,0 +1,1271 @@
+extends Node3D
+## Pasillo de acceso (pedido 15-11-2026): aqui empieza el juego. Galeria de 38 m que une la JAULA 1 (llegada
+## desde superficie) con la estacion operativa, abierta en el muro norte a la derecha de las chaquetas.
+## Hace minutos hubo un accidente en el nivel -640: alarma activa, balizas girando, un tramo danado por el
+## temblor (bandeja de cables caida: hay que pasar agachado). El CENTINELA S-1 recibe al jefe de mina.
+##
+## De norte a sur: jaula 1 -> control de acceso (perchero del jefe con mochila y casco, autorrescatadores,
+## tablero de fichas, puesto del guardia) -> servicios (subestacion en un nicho, telefono de emergencia,
+## botiquin, camilla, red humeda) -> tramo danado -> pizarra de turno, plano de evacuacion, fuga de aire ->
+## cortina de ventilacion y entrada a la estacion.
+
+const XA := 8.8                    # muro poniente
+const XB := 11.8                   # muro oriente
+const CXc := 10.3                  # eje
+const ZS := 2.0                    # boca en el muro norte de la sala
+const ZN := -36.0                  # fondo: jaula 1
+const WALL_H := 2.6                # muros rectos; encima, la boveda
+const CROWN := 3.45
+const NICHE := Vector4(11.8, 13.7, -27.4, -23.0)   # subestacion: x0, x1, z0, z1
+const DAMAGE_Z := -16.8            # bandeja caida
+const ROOM := Vector4(7.8, 12.8, -43.0, -36.0)      # sala de control de acceso: x0, x1, z0, z1
+const ROOM_H := 3.0
+const VEST := Vector4(8.5, 12.4, -54.0, -43.0)      # vestibulo sellado que viene de la jaula 1
+const VEST_H := 2.7
+const ENTRY_X := 10.1                               # eje de la puerta hermetica del vestibulo
+const START := Vector3(10.1, 0.1, -46.4)             # aqui despierta el jugador, mirando la puerta
+const GUARD_SPOT := Vector3(10.3, 0.0, -37.4)       # el CENTINELA tapa la puerta al pasillo
+const ASIDE_SPOT := Vector3(11.85, 0.0, -37.55)     # adonde se corre al abrir
+const CODE := "2071"                                # clave personal del jefe de mina
+
+var b                              # base.gd (helpers de geometria, materiales y utileria)
+var P
+var level
+var guard
+var pack_node: Node3D
+var helmet_node: Node3D
+var beacons: Array = []            # [nodo, luz]
+var flicker: Array = []            # [luz, energia, material]
+var flick_t := 0.0
+var alarm_t := 2.0
+var alarm_on := true
+var spark: GPUParticles3D
+var spark_light: OmniLight3D
+var spark_t := 3.0
+var trickle: GPUParticles3D
+var led_label: Label3D
+var led_scroll := 0.0
+const LED_TEXT := "   ALERTA · EMERGENCIA NIVEL -640 · ACCESO SOLO PERSONAL AUTORIZADO · BRIGADA EN CAMINO · "
+var scan_light: SpotLight3D
+var scan_t := 0.0
+var air_leak: GPUParticles3D
+var t := 0.0
+var entry_door: Node3D
+var entry_leaf: Node3D
+var entry_lamp: StandardMaterial3D
+var entry_state := "closed"        # closed -> open -> locked (se cierra a la espalda del jugador)
+var panel: Node3D
+var panel_led: StandardMaterial3D
+var panel_label: Label3D
+var south_door: Node3D
+var south_leaf: Node3D
+var south_lamp: StandardMaterial3D
+var sealed := true                 # hasta abrir la puerta del vestibulo no se oye la emergencia
+var sealed_snd: Array = []         # [emisor, volumen real]
+
+
+var malla: StandardMaterial3D
+var floor_mat: StandardMaterial3D
+var first_child := 0
+
+
+func build(base) -> void:
+	b = base
+	first_child = base.get_child_count()
+	P = base.P
+	level = base.level
+	# malla electrosoldada de 10 x 10 cm (la de la sala es mas abierta): mas fina y menos dominante
+	malla = (b.M["malla"] as StandardMaterial3D).duplicate()
+	malla.uv1_scale = Vector3.ONE * 2.2
+	malla.metallic = 0.4
+	malla.albedo_color = Color(0.55, 0.55, 0.55)
+	# piso de hormigon gastado (Poly Haven CC0), mas oscuro que el de la sala: transito de botas y barro
+	floor_mat = level._mat("concrete", 0.4, 0.9)
+	floor_mat.albedo_color = Color(0.5, 0.48, 0.45)
+	_shell()
+	_vestibule()
+	_room()
+	_services()
+	_access_control()
+	_service_bay()
+	_damage()
+	_south_stretch()
+	_curtain()
+	_atmosphere()
+	_guard()
+	_swap_mesh()
+	_floor_grime()
+	_merge_flush()
+
+
+func _swap_mesh() -> void:
+	## base._wall pone la malla compartida de la sala; en los muros del pasillo se cambia por la fina
+	for i in range(first_child, b.get_child_count()):
+		var n: Node = b.get_child(i)
+		if n is MeshInstance3D and (n as MeshInstance3D).material_override == b.M["malla"]:
+			(n as MeshInstance3D).material_override = malla
+
+
+func _floor_grime() -> void:
+	## manchas de humedad, aceite y barro pisado en el piso (transito de la cuadrilla)
+	for k in 16:
+		var z: float = ZN + 2.0 + k * 2.3 + b.rng.randf_range(-0.6, 0.6)
+		var x: float = b.rng.randf_range(XA + 0.6, XB - 0.8)
+		var tex: String = ["decal_humedad", "decal_aceite", "decal_ocre"][k % 3]
+		b._decal(tex, Vector3(x, 0.0, z), Vector3(b.rng.randf_range(0.6, 1.6), 0.05, b.rng.randf_range(0.8, 2.0)),
+				Vector3(0, b.rng.randf() * TAU, 0), b.rng.randf_range(0.35, 0.7), Color(0.6, 0.55, 0.5))
+
+
+# ------------------------------------------------------------------ vestibulo sellado (aqui despierta el jugador)
+func _vestibule() -> void:
+	## Mini pasillo que viene de la jaula 1: shotcrete con malla, cielo bajo, una tortuga sobre la puerta.
+	## Hacia atras la galeria se pierde en la oscuridad (degradado a negro). Silencio: la alarma esta del otro
+	## lado de la puerta hermetica.
+	var x0 := VEST.x
+	var x1 := VEST.y
+	var z0 := VEST.z
+	var z1 := VEST.w
+	var L := z1 - z0
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(x1 - x0, L)
+	pm.subdivide_depth = 8
+	var fl := MeshInstance3D.new()
+	fl.mesh = pm
+	fl.material_override = floor_mat
+	fl.position = Vector3(cx, 0.0, cz)
+	b.add_child(fl)
+	b._col_box(Vector3(x1 - x0 + 0.6, 0.4, L), Vector3(cx, -0.2, cz))
+	b._wall(Vector2(x0, z1), Vector2(x0, z0), Vector3.RIGHT, "shot", VEST_H, 0.4)
+	b._wall(Vector2(x1, z0), Vector2(x1, z1), Vector3.LEFT, "shot", VEST_H, 0.4)
+	b._quad_mesh(Vector3(x0, VEST_H, z0), Vector3(x1 - x0, 0, 0), Vector3(0, 0, L), 6, int(L * 2), b.M["shot"], 0.04, Vector3.DOWN)
+	b._col_box(Vector3(x1 - x0 + 0.6, 0.3, L), Vector3(cx, VEST_H + 0.15, cz))
+	_door_wall(z1, x0, x1, ENTRY_X, VEST_H, "shot", Vector3.FORWARD, true)
+	# atras: la galeria a la jaula se pierde en negro (velos cada vez mas opacos) y no se puede volver
+	var DARK_Z := z0 + 4.4
+	for k in 8:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(x1 - x0 + 0.2, VEST_H + 0.1)
+		q.mesh = qm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.albedo_color = Color(0, 0, 0, [0.12, 0.22, 0.34, 0.48, 0.62, 0.78, 0.9, 1.0][k])
+		m.disable_receive_shadows = true
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.position = Vector3(cx, VEST_H * 0.5, DARK_Z - k * 0.5)
+		b.add_child(q)
+	b._col_box(Vector3(x1 - x0, VEST_H, 0.3), Vector3(cx, VEST_H * 0.5, DARK_Z + 0.4))
+	# servicios por el cielo: canerias de agua y aire y una bandeja con cables que vienen de la jaula
+	b._pipe_run(Vector3(x0 + 0.16, 2.3, z0), Vector3(x0 + 0.16, 2.3, z1 - 0.2), b.M["pipe_water"], true, PI * 0.5)
+	b._pipe_run(Vector3(x0 + 0.2, 2.5, z0), Vector3(x0 + 0.2, 2.5, z1 - 0.2), b.M["pipe_air"], true, PI * 0.5)
+	var z := z0 + 0.5
+	while z < z1 - 0.4:
+		b._batch("bandeja", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x1 - 0.32, 2.42, z)))
+		b._batch("mensula", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x1 - 0.04, 2.37, z)))
+		z += 1.0
+	# luz: una tortuga calida sobre la puerta y otra mas atras, tenue (lo demas queda en penumbra)
+	b._fixture("luz_tortuga", Vector3(ENTRY_X + 0.9, VEST_H - 0.12, z1 - 0.5), Color(1.0, 0.86, 0.66), 1.3, 5.5, true)
+	b._fixture("luz_tortuga", Vector3(cx, VEST_H - 0.12, z1 - 4.6), Color(1.0, 0.84, 0.62), 0.45, 3.6)
+	# letreros
+	level._sign("CONTROL DE ACCESO  ·  S-1", Vector3(ENTRY_X + 0.35, 2.48, z1 - 0.17), PI, Color(0.92, 0.9, 0.84), 52, 0.0016)
+	level._sign("INGRESO CON\nCLAVE PERSONAL", Vector3(ENTRY_X - 1.05, 1.86, z1 - 0.17), PI, Color(0.1, 0.1, 0.1), 40, 0.0009)
+	level._sign("←  JAULA 1", Vector3(x1 - 0.06, 1.7, z0 + 5.6), -PI * 0.5, Color(0.92, 0.9, 0.84), 44, 0.0016)
+	level._sign("NIVEL -2  ·  ESTACIÓN OPERATIVA", Vector3(x0 + 0.06, 2.0, z1 - 2.2), PI * 0.5, Color("C99B50"), 44, 0.0015)
+	# registro de la jaula (el que estaba en la reja), en un tablero junto al muro
+	b.examine("letrero", Vector3(x0 + 0.05, 1.45, z1 - 3.4), PI * 0.5, "Leer el registro de la jaula",
+			"REGISTRO JAULA 1\n22:00  Baja turno C (6 personas, PERFO-2)\n03:14  Alarma. Jaula detenida en la estación de acceso\n03:31  Baja el jefe de mina", "papel")
+	b.spawn("extintor", Vector3(x1 - 0.2, 0.0, z1 - 1.6), -PI * 0.5)
+	# camara de vigilancia sobre la puerta con su LED rojo (el guardia ve quien llega)
+	var cam_b: MeshInstance3D = b._flat_box(Vector3(0.12, 0.1, 0.24), Vector3(ENTRY_X - 0.9, 2.5, z1 - 0.32), P.mats["M_carbon"])
+	cam_b.rotation.x = -0.35
+	b._flat_box(Vector3(0.04, 0.12, 0.04), Vector3(ENTRY_X - 0.9, 2.62, z1 - 0.2), P.mats["M_steel_dark"])
+	b._flat_box(Vector3(0.02, 0.02, 0.01), Vector3(ENTRY_X - 0.86, 2.46, z1 - 0.445), P.flat(Color(1.0, 0.1, 0.05), 0.3, 4.0))
+	# franja de seguridad en el piso frente a la puerta
+	b._flat_box(Vector3(1.6, 0.004, 0.1), Vector3(ENTRY_X, 0.002, z1 - 0.75), P.mats["M_hazard"])
+	# pasos y goteo en la oscuridad (lo unico que se oye antes de abrir)
+	b._drip(Vector3(x0 + 0.5, VEST_H - 0.05, z0 + 5.0))
+	b._emitter("amb_vent", Vector3(cx, VEST_H - 0.1, z1 - 2.0), -32.0, 7.0, 0.7)
+	for k in 6:
+		b._decal("bootprint", Vector3(ENTRY_X + (0.11 if k % 2 == 0 else -0.11), 0.0, z0 + 5.4 + k * 0.62), Vector3(0.18, 0.05, 0.38), Vector3(0, PI, 0), 0.22)
+	# puerta hermetica y teclado de clave a su derecha
+	entry_door = P.spawn("puerta_corredera", b, Vector3(ENTRY_X, 0.0, z1 - 0.15), PI)
+	entry_leaf = P.part(entry_door, "hoja")
+	_leaf_collider(entry_leaf)
+	entry_lamp = _status_lamp(Vector3(ENTRY_X - 0.85, 2.3, z1 - 0.18), PI)
+	panel = P.spawn("panel_acceso", b, Vector3(ENTRY_X - 1.05, 1.32, z1 - 0.15), PI)
+	panel_led = P.flat(Color(1.0, 0.12, 0.08), 0.3, 4.0)
+	P.apply_mats(panel, {"M_acc_led": panel_led})
+	panel_label = Label3D.new()
+	panel_label.font_size = 22
+	panel_label.pixel_size = 0.0009
+	panel_label.modulate = Color(1.0, 0.3, 0.2)
+	panel_label.outline_size = 0
+	panel_label.shaded = false
+	panel_label.text = "BLOQUEADO"
+	panel_label.position = Vector3(0, 0.07, 0.057)
+	panel.add_child(panel_label)
+	b._inter(panel, Vector3(0.3, 0.4, 0.2), Vector3(0, 0, 0.05), {"kind": "keypad", "name": "Ingresar clave"}, false)
+	# retroiluminacion del teclado: un brillo frio chico para que se distinga en la penumbra
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.55, 0.8, 1.0)
+	glow.light_energy = 0.5
+	glow.omni_range = 0.9
+	glow.position = Vector3(0, 0.0, 0.25)
+	panel.add_child(glow)
+
+
+func _leaf_collider(leaf: Node3D) -> void:
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.36, 2.2, 0.1)
+	cs.shape = bs
+	cs.position = Vector3(0, 1.1, 0.165)
+	sb.add_child(cs)
+	leaf.add_child(sb)
+
+
+func _status_lamp(pos: Vector3, rot_y: float) -> StandardMaterial3D:
+	## luz de estado de la puerta: roja cerrada, verde abierta
+	var m: StandardMaterial3D = P.flat(Color(1.0, 0.1, 0.06), 0.3, 3.5)
+	var mi: MeshInstance3D = b._flat_box(Vector3(0.09, 0.09, 0.05), pos, m, rot_y)
+	b._flat_box(Vector3(0.13, 0.13, 0.03), pos - Vector3(0, 0, 0.02).rotated(Vector3.UP, rot_y), P.mats["M_carbon"], rot_y)
+	mi.name = "LuzEstado"
+	return m
+
+
+func _door_wall(z: float, x0: float, x1: float, dx: float, h: float, kind: String, inward: Vector3, no_lintel := false) -> void:
+	## muro de 30 cm con el vano de una puerta corredera (1,2 x 2,3 m) centrado en dx. La cara mira hacia
+	## 'inward'. Pone el dintel y las mochetas del vano.
+	var hw := 0.6
+	var fz := z + inward.z * 0.15
+	var dir := 1.0 if inward.z > 0.0 else -1.0       # el muro se recorre de modo que u x UP = inward
+	var segs := [[x0, dx - hw], [dx + hw, x1]]
+	for sg in segs:
+		var xa: float = sg[0]
+		var xb: float = sg[1]
+		if xb - xa < 0.05:
+			continue
+		if dir > 0.0:
+			b._wall(Vector2(xa, fz), Vector2(xb, fz), inward, kind, h)
+		else:
+			b._wall(Vector2(xb, fz), Vector2(xa, fz), inward, kind, h)
+	if no_lintel:
+		return
+	b._flat_box(Vector3(2 * hw + 0.02, h - 2.3, 0.3), Vector3(dx, (h + 2.3) * 0.5, z), b.M["shot"])
+	b._col_box(Vector3(2 * hw, h - 2.3, 0.3), Vector3(dx, (h + 2.3) * 0.5, z))
+	for sx in [-1.0, 1.0]:
+		b._flat_box(Vector3(0.03, 2.3, 0.3), Vector3(dx + sx * (hw + 0.015), 1.15, z), b.M["shot"])
+
+
+# ------------------------------------------------------------------ sala de control de acceso (CENTINELA S-1)
+func _room() -> void:
+	## Salita entre las dos puertas: aqui se equipa el jefe (perchero con mochila y casco), con el puesto del
+	## guardia, el tablero de fichas y el letrero LED. El CENTINELA S-1 vigila la puerta al pasillo.
+	var x0 := ROOM.x
+	var x1 := ROOM.y
+	var z0 := ROOM.z
+	var z1 := ROOM.w
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(x1 - x0, z1 - z0)
+	var fl := MeshInstance3D.new()
+	fl.mesh = pm
+	fl.material_override = floor_mat
+	fl.position = Vector3(cx, 0.0, cz)
+	b.add_child(fl)
+	b._col_box(Vector3(x1 - x0 + 0.6, 0.4, z1 - z0), Vector3(cx, -0.2, cz))
+	b._quad_mesh(Vector3(x0, ROOM_H, z0), Vector3(x1 - x0, 0, 0), Vector3(0, 0, z1 - z0), 8, 10, b.M["shot"], 0.03, Vector3.DOWN)
+	b._col_box(Vector3(x1 - x0 + 0.6, 0.3, z1 - z0), Vector3(cx, ROOM_H + 0.15, cz))
+	b._wall(Vector2(x0, z1), Vector2(x0, z0), Vector3.RIGHT, "panel_cold", ROOM_H)
+	b._wall(Vector2(x1, z0), Vector2(x1, z1), Vector3.LEFT, "panel_cold", ROOM_H)
+	_door_wall(z0, x0, x1, ENTRY_X, ROOM_H, "panel_cold", Vector3.BACK)
+	_door_wall(z1, x0, x1, CXc, ROOM_H, "panel_cold", Vector3.FORWARD, true)
+	_door_wall(z1, XA, XB, CXc, CROWN, "shot", Vector3.BACK)
+	# luminarias lineales frias (sala tecnica limpia, distinta de la galeria)
+	# centradas en el cielo de la sala (antes corridas al poniente)
+	b._fixture("luz_lineal", Vector3(cx, ROOM_H - 0.08, cz - 1.75), Color(0.92, 0.95, 1.0), 1.5, 6.5, true)
+	b._fixture("luz_lineal", Vector3(cx, ROOM_H - 0.08, cz + 1.75), Color(0.92, 0.95, 1.0), 1.3, 6.0)
+	_beacon(Vector3(x1 - 0.5, ROOM_H - 0.1, z1 - 0.6))
+	# perchero del jefe de mina en el muro poniente: mochila colgada y casco en la repisa
+	var wx := x0 + 0.1
+	var rz := -40.0
+	var ry := 1.55
+	b.spawn("perchero_epp", Vector3(wx, ry, rz), PI * 0.5)
+	level._sign("JEFE DE MINA", Vector3(wx + 0.05, ry - 0.25, rz + 0.3), PI * 0.5, Color(0.1, 0.1, 0.1), 40, 0.0008, false)
+	pack_node = P.spawn("mochila", b, Vector3(wx + 0.12, ry + 0.36 - 0.52, rz + 0.2), PI * 0.5)
+	b._inter(pack_node, Vector3(0.4, 0.55, 0.3), Vector3(0, 0.25, 0), {"kind": "take_pack", "name": "Tomar la mochila"}, false)
+	helmet_node = P.spawn("casco", b, Vector3(wx + 0.12, ry - 0.12 + 0.008 - 0.03, rz - 0.3), PI * 0.92, {"M_plastic_white": P.paint(Color(0.9, 0.9, 0.86), 0.5, 0.6)})
+	b._inter(helmet_node, Vector3(0.34, 0.24, 0.42), Vector3(0, 0.06, 0), {"kind": "take_helmet", "name": "Tomar el casco"}, false)
+	level._sign("USO OBLIGATORIO\nCASCO · LÁMPARA · AUTORRESCATADOR", Vector3(x0 + 0.06, 2.45, rz), PI * 0.5, Color(0.12, 0.3, 0.7), 40, 0.0012)
+	b.spawn("banca", Vector3(x0 + 0.35, 0.0, -38.0), PI * 0.5, true)
+	b.spawn("estante_autorrescatador", Vector3(x0 + 0.12, 0, -41.9), PI * 0.5, true)
+	# puesto del guardia en el muro oriente: consola, monitor con la alarma, radio y letrero LED
+	# escritorio contra el muro, monitor al fondo mirando a la sala, teclado y mouse al frente, silla y radio
+	var desk: Node3D = b.spawn("consola", Vector3(x1 - 0.45, 0, -40.4), PI * 0.5, true)
+	var loot_txt := ["Formularios de ingreso en blanco y una barra de cereal del turno C.", "Pilas de repuesto para las radios.", "Planos de evacuación doblados y un timbre de goma."]
+	for i in 3:
+		var dd: Dictionary = b._openable(desk, "cajon_%d" % i, "cajón", Vector3.ZERO, "cajon", "cajon_cierra", {"text": loot_txt[i]}, Vector3(0, 0, -0.34))
+		if i == 0:
+			dd["loot"] = ["barra"]
+		elif i == 1:
+			dd["loot"] = ["pila"]
+		b._inter(dd["part"], Vector3(0.48, 0.2, 0.1), Vector3(0, 0.175 + i * 0.215, -0.035), dd, false)
+	b.spawn("silla_taller", Vector3(x1 - 1.3, 0, -40.05), -PI * 0.5 + 0.35, true)
+	var mon: Node3D = P.spawn("monitor", b, Vector3(x1 - 0.3, 0.76, -40.55), PI * 0.5 - 0.12)
+	# imagen de la pantalla: cuadro sin sombreado con el sismografo de la alarma, justo sobre el panel
+	var scr := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.47, 0.29)
+	scr.mesh = qm
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_texture = _alarm_texture()
+	sm.albedo_color = Color(0.95, 0.9, 0.9)
+	sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	scr.material_override = sm
+	scr.position = Vector3(0, 0.275, -0.036)
+	scr.rotation.y = PI
+	scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mon.add_child(scr)
+	var sglow := OmniLight3D.new()                  # la pantalla encendida tine el escritorio y el muro
+	sglow.light_color = Color(1.0, 0.45, 0.35)
+	sglow.light_energy = 0.55
+	sglow.omni_range = 1.6
+	sglow.position = Vector3(0, 0.3, -0.25)
+	mon.add_child(sglow)
+	b._inter(mon, Vector3(0.6, 0.45, 0.12), Vector3(0, 0.26, 0), {"kind": "examine", "name": "Mirar el monitor del guardia",
+			"text": "ALARMA SÍSMICA · NIVEL -640 · 03:12\nTurno C: sin respuesta (6 personas, 1 robot).\nAviso enviado a la Asociación de Seguridad y al personal de emergencia: 03:16.", "snd": "monitor"}, false)
+	b.spawn("radio", Vector3(x1 - 0.35, 0.76, -39.55), PI * 0.5 - 0.35)
+	var led_box: MeshInstance3D = b._flat_box(Vector3(0.08, 0.22, 1.5), Vector3(x1 - 0.06, 2.35, -40.4), P.mats["M_carbon"])
+	led_box.name = "LedBox"
+	led_label = Label3D.new()
+	led_label.font_size = 48
+	led_label.pixel_size = 0.0019
+	led_label.modulate = Color(1.0, 0.25, 0.12)
+	led_label.outline_size = 0
+	led_label.shaded = false
+	led_label.double_sided = false
+	led_label.position = Vector3(x1 - 0.105, 2.35, -40.4)
+	led_label.rotation.y = -PI * 0.5
+	led_label.text = LED_TEXT.substr(0, 26)
+	b.add_child(led_label)
+	var ex := x1 - 0.06
+	b.examine("tablero_fichas", Vector3(ex, 1.55, -42.1), -PI * 0.5, "Mirar el tablero de fichas",
+			"CONTROL DE FICHAS · NIVEL -640\nINTERIOR MINA: Galen, Opalinski, Talbot, Kobel, Paz, Litvak.\nSobra una ficha sin nombre: la 13.", "papel")
+	level._sign("SUPERFICIE      INTERIOR MINA", Vector3(ex - 0.04, 1.92, -42.1), -PI * 0.5, Color(0.1, 0.1, 0.1), 40, 0.0012, false)
+	var gs: Node3D = b.examine("sensor_gas", Vector3(ex, 1.6, -38.2), -PI * 0.5, "Mirar el sensor de gases",
+			"SENSOR FIJO · CONTROL DE ACCESO\nCO 6 ppm · O₂ 20,8 % · CH₄ 0,0 %\nÚltima alarma: 03:12, retumbo sísmico, nivel -640.", "monitor")
+	_screen_text(gs, "CO   6 ppm\nO2  20.8 %\nCH4  0.0 %", Vector3(0, 0.06, 0.05), Color(1.0, 0.55, 0.2))
+	# puerta al pasillo (detras del guardia) con su luz de estado, letrero y franja de espera
+	south_door = P.spawn("puerta_corredera", b, Vector3(CXc, 0.0, z1 - 0.15), PI)
+	south_leaf = P.part(south_door, "hoja")
+	_leaf_collider(south_leaf)
+	south_lamp = _status_lamp(Vector3(CXc - 0.85, 2.3, z1 - 0.18), PI)
+	level._sign("PASILLO DE ACCESO  →  ESTACIÓN OPERATIVA", Vector3(CXc + 0.35, 2.62, z1 - 0.17), PI, Color(0.92, 0.9, 0.84), 48, 0.0015)
+	level._sign("SOLO PERSONAL EQUIPADO", Vector3(CXc - 1.25, 1.75, z1 - 0.17), PI, Color(0.1, 0.1, 0.1), 40, 0.0011)
+	for k in 2:
+		b._flat_box(Vector3(2.4, 0.004, 0.1), Vector3(CXc, 0.002, z1 - 1.9 - k * 0.0), P.mats["M_hazard"])
+	level._sign("SALA DE CONTROL DE ACCESO", Vector3(cx, ROOM_H - 0.3, z0 + 0.17), 0.0, Color(0.85, 0.85, 0.8), 52, 0.0016)
+	b._emitter("amb_ac", Vector3(cx, ROOM_H - 0.2, cz), -26.0, 7.0)
+	b.points["acceso"] = Vector3(cx, 1.4, -41.0)
+
+
+func slide(leaf: Node3D, open: bool, secs := 2.6) -> void:
+	var w = level.world
+	var at: Vector3 = leaf.global_position + Vector3(0, 1.2, 0)
+	if w != null and w.mode == "play":
+		w.play3d("cerrojo", at, -10.0, 1.0 if open else 0.9)
+		w.play3d("puerta_corredera", at, -4.0, 1.0 if open else 0.94)
+	var tw := create_tween()
+	tw.tween_interval(0.35)
+	tw.tween_property(leaf, "position:x", -1.4 if open else 0.0, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if not open:
+		tw.tween_callback(func():
+			if w != null and w.mode == "play":
+				w.play3d("cerrojo", at, -6.0, 0.8))
+
+
+func unlock_entry() -> void:
+	## clave correcta: luz verde, se abre la puerta y entra el sonido de la emergencia
+	entry_state = "open"
+	entry_lamp.albedo_color = Color(0.2, 1.0, 0.35)
+	entry_lamp.emission = Color(0.2, 1.0, 0.35)
+	panel_led.albedo_color = Color(0.2, 1.0, 0.35)
+	panel_led.emission = Color(0.2, 1.0, 0.35)
+	panel_label.text = "ACCESO OK"
+	panel_label.modulate = Color(0.35, 1.0, 0.5)
+	slide(entry_leaf, true)
+	sealed = false
+	alarm_t = 1.6
+	for e in sealed_snd:
+		var tw := create_tween()
+		tw.tween_interval(0.6)
+		tw.tween_property(e[0], "volume_db", float(e[1]), 2.5)
+
+
+func open_south() -> void:
+	south_lamp.albedo_color = Color(0.2, 1.0, 0.35)
+	south_lamp.emission = Color(0.2, 1.0, 0.35)
+	slide(south_leaf, true, 2.8)
+
+
+func guard_aside(done: Callable) -> void:
+	## el CENTINELA se hace a un lado con pasos firmes y queda mirando la sala
+	var look: Vector3 = b.points["acceso"]
+	var yaw := atan2(look.x - ASIDE_SPOT.x, look.z - ASIDE_SPOT.z)
+	guard.march_to([ASIDE_SPOT], yaw, done)
+
+
+# ------------------------------------------------------------------ casco de la galeria
+func _shell() -> void:
+	# piso de hormigon (la cuneta va aparte, al oriente) y su colision a lo ancho
+	var L := ZS - ZN
+	var cz := (ZS + ZN) * 0.5
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(XB - XA - 0.4, L)
+	pm.subdivide_depth = 20
+	var fl := MeshInstance3D.new()
+	fl.mesh = pm
+	fl.material_override = floor_mat
+	fl.position = Vector3((XA + XB - 0.4) * 0.5, 0.0, cz)
+	b.add_child(fl)
+	b._col_box(Vector3(XB - XA + 0.6, 0.4, L), Vector3(CXc, -0.2, cz))
+	# muros de shotcrete con malla y pernos desde 0,4 m; el oriente se abre en el nicho de la subestacion
+	b._wall(Vector2(XA, ZS), Vector2(XA, ZN), Vector3.RIGHT, "shot", WALL_H, 0.4)
+	b._wall(Vector2(XB, NICHE.w), Vector2(XB, ZS), Vector3.LEFT, "shot", WALL_H, 0.4)
+	b._wall(Vector2(XB, ZN), Vector2(XB, NICHE.z), Vector3.LEFT, "shot", WALL_H, 0.4)
+	# boveda: seis fajas de shotcrete irregular sobre los muros
+	var K := 7
+	var hw := (XB - XA) * 0.5
+	for i in K:
+		var a0 := PI * float(i) / K
+		var a1 := PI * float(i + 1) / K
+		var p0 := Vector3(CXc - hw * cos(a0), WALL_H + (CROWN - WALL_H) * sin(a0), ZN)
+		var p1 := Vector3(CXc - hw * cos(a1), WALL_H + (CROWN - WALL_H) * sin(a1), ZN)
+		var mid := (p0 + p1) * 0.5
+		var inward := (Vector3(CXc, WALL_H - 0.4, mid.z) - mid)
+		inward.z = 0
+		b._quad_mesh(p0, p1 - p0, Vector3(0, 0, L), 3, int(L * 3), b.M["shot"], 0.05, inward.normalized())
+	b._col_box(Vector3(XB - XA + 1.0, 0.3, L), Vector3(CXc, CROWN + 0.15, cz))
+	# malla del techo sobre la boveda (apernada)
+	for i in K:
+		var a0 := PI * float(i) / K
+		var a1 := PI * float(i + 1) / K
+		var p0 := Vector3(CXc - (hw - 0.04) * cos(a0), WALL_H + (CROWN - WALL_H - 0.04) * sin(a0), ZN)
+		var p1 := Vector3(CXc - (hw - 0.04) * cos(a1), WALL_H + (CROWN - WALL_H - 0.04) * sin(a1), ZN)
+		var mi: MeshInstance3D = b._quad_mesh(p0, p1 - p0, Vector3(0, 0, L), 1, 1, malla)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# marcos de refuerzo (cerchas de acero) cada 6 m, apoyados en placas
+	var z := SET_Z0
+	while z < ZS - 1.0:
+		_steel_set(z)
+		z += 6.0
+	# cuneta de drenaje al oriente con rejilla y agua al fondo
+	var cw := 0.36
+	var cxx := XB - cw * 0.5 - 0.02
+	b._flat_box(Vector3(cw, 0.02, L), Vector3(cxx, -0.17, cz), P.mats["M_steel_dark"])
+	b._flat_box(Vector3(0.04, 0.17, L), Vector3(XB - cw - 0.04, -0.085, cz), level.mats["concrete"])
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.05, 0.055, 0.05, 0.85)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.roughness = 0.04
+	wm.metallic_specular = 0.9
+	b._flat_box(Vector3(cw - 0.02, 0.005, L), Vector3(cxx, -0.12, cz), wm)
+	var gz := ZN + 0.1
+	while gz < ZS:
+		b._batch("bandeja", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.0, cw / 0.3)), Vector3(cxx, -0.04, gz + 0.5)),
+				{}, "rejilla_cuneta")
+		gz += 1.0
+	# dintel sobre la boca (lado sala) y del lado pasillo
+	b._flat_box(Vector3(XB - XA, b.CH - 2.75, 0.3), Vector3(CXc, (b.CH + 2.75) * 0.5, ZS - 0.15), b.M["shot"])
+	b._col_box(Vector3(XB - XA, b.CH - 2.75, 0.3), Vector3(CXc, (b.CH + 2.75) * 0.5, ZS - 0.15))
+	# marcas de kilometraje (PK) pintadas en el muro poniente
+	var k := 0
+	var pz := ZS - 6.0
+	while pz > ZN + 2.0:
+		level._sign("PK 0+%03d" % int(ZS - pz), Vector3(XA + 0.06, 1.95, pz), PI * 0.5, Color(0.9, 0.88, 0.8), 40, 0.0016, false)
+		pz -= 8.0
+		k += 1
+
+
+func _steel_set(z: float) -> void:
+	## cercha de perfil: dos pies derechos contra los muros y un arco poligonal bajo la boveda
+	var steel: Material = P.mats["M_steel_dark"]
+	var hw := (XB - XA) * 0.5 - 0.1
+	for sx in [-1.0, 1.0]:
+		var x: float = CXc + sx * hw
+		if sx > 0 and z > NICHE.z and z < NICHE.w:
+			continue
+		b._flat_box(Vector3(0.14, WALL_H, 0.12), Vector3(x, WALL_H * 0.5, z), steel)
+		b._flat_box(Vector3(0.3, 0.02, 0.3), Vector3(x, 0.01, z), steel)
+	var K := 7
+	for i in K:
+		var a0 := PI * float(i) / K
+		var a1 := PI * float(i + 1) / K
+		var p0 := Vector3(CXc - hw * cos(a0), WALL_H + (CROWN - WALL_H - 0.12) * sin(a0), z)
+		var p1 := Vector3(CXc - hw * cos(a1), WALL_H + (CROWN - WALL_H - 0.12) * sin(a1), z)
+		var d := p1 - p0
+		var mi: MeshInstance3D = b._flat_box(Vector3(d.length() + 0.04, 0.14, 0.12), (p0 + p1) * 0.5, steel)
+		mi.rotation.z = atan2(d.y, d.x)
+
+
+# ------------------------------------------------------------------ redes de servicio a lo largo
+const SET_Z0 := ZN + 3.0             # primera cercha; despues cada 6 m
+const PIPE_X := XA + 0.34            # canerias por DENTRO de las cerchas (antes las atravesaban)
+
+
+func _near_set(z: float, tol := 0.3) -> bool:
+	var k := roundf((z - SET_Z0) / 6.0)
+	return absf(z - (SET_Z0 + k * 6.0)) < tol and z > ZN and z < ZS - 1.0
+
+
+func _services() -> void:
+	# ventilacion: ducto bajo la clave (mas bajo que las cerchas). Nace del muro de la sala con su collarin
+	# y antes de la entrada de la estacion sube con un codo y entra a la boveda (antes cruzaba el letrero).
+	var dy := 2.9
+	var dz1 := -2.2
+	b._duct_run(Vector3(9.6, dy, ZN - 0.1), Vector3(9.6, dy, dz1))
+	var crown_y := _crown_y(9.6)
+	var vl := crown_y - dy + 0.15
+	b._batch("ducto", Transform3D(Basis(Vector3.BACK, PI * 0.5) * Basis.from_scale(Vector3(vl, 1, 1)), Vector3(9.6, dy + vl * 0.5, dz1)))
+	_collar(Vector3(9.6, crown_y - 0.02, dz1), Vector3.UP, 0.27)
+	_collar(Vector3(9.6, dy, ZN + 0.16), Vector3.BACK, 0.27)
+	for zz in range(int(ZN) + 2, int(dz1)):
+		if not _near_set(float(zz), 0.5):
+			b._batch("fleje", Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(0.75, 0.75, 0.75)), Vector3(9.6, dy, float(zz) + 0.5)))
+	# bandejas portacables en el muro oriente; nacen de una caja de conexion en el muro de la sala y al
+	# final los cables suben por la boveda a otra caja (antes terminaban cortados en el aire)
+	_tray_run(ZN + 0.15, DAMAGE_Z - 1.6)
+	_tray_run(DAMAGE_Z + 1.4, -2.4)
+	b.spawn("caja_conexion", Vector3(XB - 0.32, 2.62, ZN + 0.2), 0.0)
+	var tx := XB - 0.32
+	var top_y := _crown_y(tx)
+	for k in 3:
+		var cx := tx - 0.08 + k * 0.08
+		var col: Color = [Color(0.05, 0.05, 0.05), Color(0.45, 0.08, 0.06), Color(0.7, 0.55, 0.1)][k]
+		var cm: StandardMaterial3D = P.textured("rubber", col, 0.55, 0.0, 3.0)
+		_cable_path([Vector3(cx, 2.59, -2.5), Vector3(cx, 2.66, -2.3), Vector3(cx - 0.02, 2.75, -2.2), Vector3(cx - 0.05, top_y - 0.05, -2.2)], 0.0175, cm)
+	var jb: Node3D = b.spawn("caja_conexion", Vector3(tx - 0.05, top_y - 0.12, -2.2), 0.0)
+	jb.rotation.x = -0.4
+	# canerias de agua (azul) y aire comprimido (amarillo): por dentro de las cerchas, con abrazaderas al
+	# muro (o al pie de la cercha), y en los extremos doblan y entran al muro con su collarin
+	for pr in [[2.25, b.M["pipe_water"]], [2.5, b.M["pipe_air"]]]:
+		var y: float = pr[0]
+		var m: Material = pr[1]
+		var za := ZN - 0.1
+		var zb := -1.7
+		b._pipe_run(Vector3(PIPE_X, y, za), Vector3(PIPE_X, y, zb), m, false)
+		_collar(Vector3(PIPE_X, y, ZN + 0.16), Vector3.BACK, 0.09)
+		# codo final hacia el muro y entrada al hormigon
+		b._pipe_run(Vector3(PIPE_X, y, zb), Vector3(XA - 0.1, y, zb), m, false)
+		var j := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.062
+		sm.height = 0.124
+		j.mesh = sm
+		j.material_override = m
+		j.position = Vector3(PIPE_X, y, zb)
+		b.add_child(j)
+		_collar(Vector3(XA + 0.02, y, zb), Vector3.RIGHT, 0.09)
+		var z := ZN + 1.0
+		while z < zb - 0.3:
+			_pipe_bracket(Vector3(PIPE_X, y, z))
+			z += 1.5
+		var sz := SET_Z0
+		while sz < zb:
+			_pipe_bracket(Vector3(PIPE_X, y, sz + 0.11), true)
+			sz += 6.0
+	# rotulos de linea pegados sobre la caneria (flecha del sentido del flujo)
+	var z2 := ZN + 4.5
+	while z2 < -3.0:
+		var water := int(z2) % 2 == 0
+		level._sign("AGUA →" if water else "AIRE COMPRIMIDO →", Vector3(PIPE_X + 0.058, 2.25 if water else 2.5, z2 + 0.6), PI * 0.5,
+				Color(0.85, 0.9, 1.0) if water else Color(0.1, 0.1, 0.1), 32, 0.0011, true, "none")
+		z2 += 9.0
+	# luminarias lineales en la clave cada 5 m; la del tramo danado cuelga de una cadena y parpadea
+	var neutral := Color(0.98, 0.94, 0.86)
+	var zz2 := ZN + 2.0
+	var i := 0
+	while zz2 < ZS - 1.0:
+		var dmg := absf(zz2 - DAMAGE_Z) < 2.6
+		if dmg:
+			var fx: Node3D = P.spawn("luz_lineal", b, Vector3(CXc + 0.2, CROWN - 0.55, zz2), 0.0)
+			fx.rotation.z = 0.5
+			var fm: StandardMaterial3D = P.flat(Color(0.95, 0.96, 1.0), 0.3, 3.0)
+			P.apply_mats(fx, {"M_light_cool": fm})
+			var sl := OmniLight3D.new()
+			sl.light_color = neutral
+			sl.light_energy = 1.2
+			sl.omni_range = 6.0
+			sl.shadow_enabled = true
+			sl.position = Vector3(CXc + 0.2, CROWN - 0.75, zz2)
+			b.add_child(sl)
+			flicker.append([sl, 1.2, fm])
+			level._cable(Vector3(CXc - 0.3, CROWN - 0.02, zz2), Vector3(CXc - 0.2, CROWN - 0.5, zz2))
+		else:
+			b._fixture("luz_lineal", Vector3(CXc, CROWN - 0.12, zz2), neutral, 1.7, 7.5, i == 0 or i == 4)
+		zz2 += 5.0
+		i += 1
+
+
+func _crown_y(x: float) -> float:
+	## altura de la boveda (shotcrete) sobre la abscisa x
+	var hw := (XB - XA) * 0.5
+	var c := clampf((CXc - x) / hw, -1.0, 1.0)
+	return WALL_H + (CROWN - WALL_H) * sqrt(1.0 - c * c)
+
+
+## Piezas chicas estaticas (abrazaderas, collarines, cables en curva) se juntan en UNA malla por material
+## (SurfaceTool): mismo aspecto, una llamada de dibujo en vez de cientos.
+var _merge := {}
+
+
+func _merge_add(mesh: Mesh, xf: Transform3D, mat: Material) -> void:
+	if not _merge.has(mat):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_merge[mat] = st
+	(_merge[mat] as SurfaceTool).append_from(mesh, 0, xf)
+
+
+func _merge_flush() -> void:
+	for mat in _merge:
+		var st: SurfaceTool = _merge[mat]
+		st.generate_tangents()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		b.add_child(mi)
+	_merge.clear()
+
+
+func _box_mesh(size: Vector3) -> BoxMesh:
+	var bm := BoxMesh.new()
+	bm.size = size
+	return bm
+
+
+func _collar(pos: Vector3, normal: Vector3, r: float) -> void:
+	## collarin de chapa donde una caneria o ducto entra al hormigon
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r + 0.01
+	cm.height = 0.02
+	cm.radial_segments = 20
+	var up := normal.normalized()
+	var ref := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.BACK
+	var xx := ref.cross(up).normalized()
+	var xf := Transform3D(Basis(xx, up, xx.cross(up)), pos)
+	_merge_add(cm, xf, P.mats["M_galv"])
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.008
+	bm.bottom_radius = 0.008
+	bm.height = 0.016
+	bm.radial_segments = 6
+	for k in 4:
+		var lp := Vector3(cos(k * PI * 0.5 + 0.78) * r * 0.85, 0.012, sin(k * PI * 0.5 + 0.78) * r * 0.85)
+		_merge_add(bm, xf * Transform3D(Basis.IDENTITY, lp), P.mats["M_steel"])
+
+
+var _br_mats := {}
+
+
+func _pipe_bracket(c: Vector3, on_set := false) -> void:
+	## abrazadera: anillo alrededor del tubo, brazo de perfil y placa apernada al muro (o al pie de la cercha)
+	var galv: Material = P.mats["M_galv"]
+	var wall_x := (CXc - ((XB - XA) * 0.5 - 0.1)) + 0.07 if on_set else XA + 0.01
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.05
+	tm.outer_radius = 0.064
+	tm.rings = 16
+	tm.ring_segments = 6
+	_merge_add(tm, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c), galv)
+	var arm_len := c.x - 0.064 - wall_x
+	_merge_add(_box_mesh(Vector3(arm_len, 0.03, 0.03)), Transform3D(Basis.IDENTITY, Vector3(wall_x + arm_len * 0.5, c.y, c.z)), galv)
+	_merge_add(_box_mesh(Vector3(0.012, 0.14, 0.07)), Transform3D(Basis.IDENTITY, Vector3(wall_x + 0.006, c.y, c.z)), galv)
+
+
+func _cable_path(pts: Array, r: float, m: Material) -> void:
+	## cable grueso por una lista de puntos (tramos de cilindro con union redonda), fusionado por material
+	var sp := SphereMesh.new()
+	sp.radius = r
+	sp.height = r * 2.0
+	sp.radial_segments = 8
+	sp.rings = 4
+	for k in range(pts.size() - 1):
+		var a: Vector3 = pts[k]
+		var c: Vector3 = pts[k + 1]
+		var d := c - a
+		if d.length() < 0.001:
+			continue
+		var cm := CylinderMesh.new()
+		cm.top_radius = r
+		cm.bottom_radius = r
+		cm.height = d.length()
+		cm.radial_segments = 8
+		var up := d.normalized()
+		var ref := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.BACK
+		var xx := ref.cross(up).normalized()
+		_merge_add(cm, Transform3D(Basis(xx, up, xx.cross(up)), (a + c) * 0.5), m)
+		if k > 0:
+			_merge_add(sp, Transform3D(Basis.IDENTITY, a), m)
+
+
+func _tray_run(za: float, zb: float) -> void:
+	var x := XB - 0.32
+	var y := 2.55
+	var z := za + 0.5
+	while z <= zb - 0.5 + 0.01:
+		b._batch("bandeja", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, y, z)))
+		if not _near_set(z, 0.25):
+			b._batch("mensula", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(XB - 0.04, y - 0.05, z)))
+		z += 1.0
+	# tres cables de potencia sobre la bandeja (negro, rojo, amarillo)
+	for k in 3:
+		var c: MeshInstance3D = b._flat_box(Vector3(0.035, 0.035, zb - za - 0.05), Vector3(x - 0.08 + k * 0.08, y + 0.04, (za + zb) * 0.5),
+				P.textured("rubber", [Color(0.05, 0.05, 0.05), Color(0.45, 0.08, 0.06), Color(0.7, 0.55, 0.1)][k], 0.55, 0.0, 3.0))
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# ------------------------------------------------------------------ control de acceso
+func _access_control() -> void:
+	## primer tramo del pasillo, recien pasada la puerta del guardia: autorrescatadores y sensor de gases
+	var wx := XA + 0.08
+	b.spawn("estante_autorrescatador", Vector3(wx + 0.12, 0, -33.4), PI * 0.5, true)
+	level._sign("AUTORRESCATADORES
+TOME UNO ANTES DE BAJAR", Vector3(wx + 0.04, 1.75, -33.4), PI * 0.5, Color(0.1, 0.1, 0.1), 40, 0.0011)
+	var gs: Node3D = b.examine("sensor_gas", Vector3(XB - 0.06, 1.6, -31.2), -PI * 0.5, "Mirar el sensor de gases",
+			"SENSOR FIJO · PASILLO DE ACCESO
+CO 7 ppm · O₂ 20,8 % · CH₄ 0,0 %
+Última alarma: 03:12, retumbo sísmico, nivel -640.", "monitor")
+	_screen_text(gs, "CO   7 ppm
+O2  20.8 %
+CH4  0.0 %", Vector3(0, 0.06, 0.05), Color(1.0, 0.55, 0.2))
+	_beacon(Vector3(CXc + 0.9, CROWN - 0.12, -31.5))
+
+
+func _screen_text(n: Node3D, txt: String, local: Vector3, col: Color) -> void:
+	## lectura del sensor centrada dentro de su pantalla (15 x 8 cm)
+	var l := Label3D.new()
+	var lines := PackedStringArray()
+	for ln in txt.split("
+"):
+		var parts := ln.split(" ", false)
+		lines.append("  ".join(parts))
+	l.text = "
+".join(lines)
+	l.font_size = 26
+	l.pixel_size = 0.0006
+	l.line_spacing = -2.0
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.font = level.sign_font(false)
+	l.modulate = col
+	l.outline_size = 0
+	l.shaded = false
+	l.position = local
+	n.add_child(l)
+
+
+func _alarm_texture() -> ImageTexture:
+	var img := Image.create(96, 64, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.03, 0.02, 0.02))
+	img.fill_rect(Rect2i(0, 0, 96, 12), Color(0.7, 0.08, 0.05))
+	for x in 92:                       # sismografo: calma, el pico de 03:12 y replicas
+		var amp := 1.0
+		if x > 40 and x < 52:
+			amp = 14.0 * (1.0 - absf(x - 46) / 6.0) + 2.0
+		elif x > 60:
+			amp = 3.0 + randf() * 3.0
+		var y := 38 + int(sin(x * 2.1) * amp)
+		img.set_pixel(2 + x, clampi(y, 13, 63), Color(1.0, 0.5, 0.3))
+	return ImageTexture.create_from_image(img)
+
+
+func _beacon(pos: Vector3) -> void:
+	var n: Node3D = P.spawn("baliza", b, pos, 0.0, {"M_lamp_red": b.M["amber"]})
+	n.rotation.x = PI                  # cuelga del techo
+	var l := SpotLight3D.new()
+	l.light_color = Color(1.0, 0.55, 0.12)
+	l.light_energy = 3.0
+	l.spot_range = 9.0
+	l.spot_angle = 22.0
+	l.light_volumetric_fog_energy = 2.0
+	l.position = Vector3(0, 0.1, 0)
+	n.add_child(l)
+	beacons.append([n, l])
+
+
+# ------------------------------------------------------------------ servicios: subestacion y emergencia
+func _service_bay() -> void:
+	var x0 := NICHE.x
+	var x1 := NICHE.y
+	var z0 := NICHE.z
+	var z1 := NICHE.w
+	# nicho de la subestacion (roca con shotcrete) y su reja de malla con puerta
+	b._wall(Vector2(x0, z0), Vector2(x1, z0), Vector3.BACK, "shot", WALL_H + 0.3, 0.4)
+	b._wall(Vector2(x1, z0), Vector2(x1, z1), Vector3.LEFT, "rock", WALL_H + 0.3, 0.4)
+	b._wall(Vector2(x0, z1), Vector2(x1, z1), Vector3.FORWARD, "shot", WALL_H + 0.3, 0.4)
+	b._quad_mesh(Vector3(x0, WALL_H + 0.3, z0), Vector3(x1 - x0, 0, 0), Vector3(0, 0, z1 - z0), 6, 12, b.M["shot"], 0.05, Vector3.DOWN)
+	b._col_box(Vector3(x1 - x0, 0.3, z1 - z0), Vector3((x0 + x1) * 0.5, WALL_H + 0.45, (z0 + z1) * 0.5))
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(x1 - x0, z1 - z0)
+	var fl := MeshInstance3D.new()
+	fl.mesh = pm
+	fl.material_override = level.mats["concrete"]
+	fl.position = Vector3((x0 + x1) * 0.5, 0.002, (z0 + z1) * 0.5)
+	b.add_child(fl)
+	b._col_box(Vector3(x1 - x0, 0.4, z1 - z0), Vector3((x0 + x1) * 0.5, -0.2, (z0 + z1) * 0.5))
+	b.spawn("transformador", Vector3((x0 + x1) * 0.5 + 0.2, 0, (z0 + z1) * 0.5 - 0.5), -PI * 0.5, true)
+	# el frente del tablero mira al pasillo (antes miraba a la roca: se veia la espalda y la puerta no se notaba)
+	var tp: Node3D = b.spawn("tablero_energia", Vector3(x1 - 0.13, 1.2, z1 - 0.7), PI * 0.5)
+	var pd: Dictionary = b._openable(tp, "puerta", "tablero de la subestación", Vector3(0, 1.6, 0), "casillero_abre", "casillero_cierra",
+			{"text": "Alimentador nivel -640: DISPARADO 03:12 por falla a tierra.\nAlguien escribió con plumón: «no reponer sin el jefe»."})
+	b._inter(tp, Vector3(0.62, 0.92, 0.1), Vector3(0, 0.45, -0.13), pd, false)
+	# reja de malla (cerco) a ras del pasillo, con puerta entreabierta y candado colgando
+	var fence_y := 2.2
+	for seg in [[z0 + 0.05, z1 - 1.25]]:
+		var len: float = seg[1] - seg[0]
+		var fm: MeshInstance3D = b._flat_box(Vector3(0.02, fence_y, len), Vector3(x0 + 0.02, fence_y * 0.5, (seg[0] + seg[1]) * 0.5), malla)
+		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b._col_box(Vector3(0.05, fence_y, len), Vector3(x0 + 0.02, fence_y * 0.5, (seg[0] + seg[1]) * 0.5))
+	for zz in [z0 + 0.05, z1 - 1.25, z1 - 0.05]:
+		b._flat_box(Vector3(0.06, fence_y + 0.05, 0.06), Vector3(x0 + 0.02, (fence_y + 0.05) * 0.5, zz), P.mats["M_galv"])
+	# (la puerta de malla entreabierta se saco: no tenia colision y se podia atravesar; el vano queda libre)
+	level._poster("poster_electrico", Vector3(x0 - 0.02, 1.45, z0 + 1.3), -PI * 0.5, Vector2(0.36, 0.48))
+	level._sign("SUBESTACIÓN S-2", Vector3(x0 - 0.02, 2.4, (z0 + z1) * 0.5), -PI * 0.5, Color(0.9, 0.88, 0.8), 48, 0.0016)
+	var hum: AudioStreamPlayer3D = b._emitter("transformador", Vector3((x0 + x1) * 0.5, 1.0, (z0 + z1) * 0.5), -8.0, 11.0)
+	hum.name = "Zumbido"
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(0.95, 0.9, 0.8)
+	lamp.light_energy = 0.8
+	lamp.omni_range = 3.5
+	lamp.position = Vector3((x0 + x1) * 0.5, WALL_H, (z0 + z1) * 0.5)
+	b.add_child(lamp)
+	b.spawn("luz_tortuga", Vector3((x0 + x1) * 0.5, WALL_H + 0.25, (z0 + z1) * 0.5), 0.0)
+	# lado poniente: estacion de emergencia
+	var wx := XA + 0.06
+	b.examine("telefono_emergencia", Vector3(wx + 0.02, 1.45, -26.6), PI * 0.5, "Levantar el teléfono de emergencia",
+			"Hay tono. Marcas el -640 y suena varias veces, pero nadie contesta.\nAl colgar, el auricular queda tibio de tu mano.", "monitor", false,
+			{"M_hazard": P.paint(Color(0.85, 0.62, 0.12), 0.5, 0.8)})
+	level._sign("TELÉFONO DE EMERGENCIA", Vector3(wx + 0.03, 1.95, -26.6), PI * 0.5, Color(0.1, 0.1, 0.1), 40, 0.0012)
+	b.examine("botiquin", Vector3(wx + 0.09, 1.45, -25.3), PI * 0.5, "Revisar el botiquín",
+			"Vendas, suero y férulas inflables, aunque falta la mitad.\nUna nota: «se llevaron todo al -640 a las 22:00 — Galen».", "casillero_abre")
+	b.spawn("camilla", Vector3(wx + 0.16, 1.25, -23.8), PI * 0.5)
+	b.spawn("gabinete_incendio", Vector3(wx + 0.12, 1.15, -22.1), PI * 0.5)
+	b.spawn("extintor", Vector3(wx + 0.12, 0.0, -21.2), PI * 0.5)
+	level._sign("ESTACIÓN DE EMERGENCIA", Vector3(CXc, CROWN - 0.55, -25.0), PI, Color(0.85, 0.85, 0.8), 60, 0.0018)
+	# parlante de la alarma
+	var horn: MeshInstance3D = b._flat_box(Vector3(0.18, 0.18, 0.22), Vector3(XA + 0.15, 2.85, -24.0), P.mats["M_hazard"])
+	horn.name = "Parlante"
+	b.points["subestacion"] = Vector3(12.8, 1.0, -25.2)
+
+
+# ------------------------------------------------------------------ tramo danado por el temblor
+func _damage() -> void:
+	## Tramo danado (Cambios.docx): un tramo de 3 m de bandeja se corto en la union sur y quedo colgando de su
+	## mensula norte, cruzando el pasillo en diagonal hasta casi el piso. Los cables de potencia se salieron
+	## de la bandeja y cuelgan en curvas; la mensula sur quedo doblada y cayeron planchones de shotcrete.
+	var z := DAMAGE_Z
+	var A := Vector3(XB - 0.32, 2.5, z - 1.55)          # extremo que sigue apernado
+	var B := Vector3(XA + 0.55, 0.32, z + 1.25)          # extremo apoyado en el piso, contra el muro poniente
+	var dir := (B - A).normalized()
+	var L := A.distance_to(B)
+	var n := 4
+	for k in n:
+		var c := A.lerp(B, (k + 0.5) / n)
+		var xx := dir
+		var zz := xx.cross(Vector3.UP).normalized()
+		var yy := zz.cross(xx).normalized()
+		var bs := Basis(xx, yy, zz).rotated(xx, 0.95 + k * 0.07) * Basis.from_scale(Vector3(L / n / 1.0, 1, 1))
+		b._batch("bandeja", Transform3D(bs, c), {}, "bandeja_caida")
+	b._batch("mensula", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(XB - 0.04, 2.5, z - 1.55)))
+	var bent: Node3D = P.spawn("mensula", b, Vector3(XB - 0.04, 2.38, z + 1.25), -PI * 0.5)
+	bent.rotation.x = 0.9
+	# cables fuera de la bandeja: cuelgan en curvas desde el tramo sano hasta el piso
+	var cols := [Color(0.05, 0.05, 0.05), Color(0.45, 0.08, 0.06), Color(0.7, 0.55, 0.1), Color(0.05, 0.05, 0.05)]
+	for k in 4:
+		var cm: StandardMaterial3D = P.textured("rubber", cols[k], 0.55, 0.0, 3.0)
+		var a := Vector3(XB - 0.4 + k * 0.08, 2.58, z + 1.45)
+		var pts := []
+		var end := Vector3(CXc - 0.2 - k * 0.35, 0.03, z + 0.4 - k * 0.25)
+		for q in 12:
+			var f := float(q) / 11.0
+			var p0 := a.lerp(end, f)
+			p0.y = lerpf(a.y, end.y, f * f) - sin(f * PI) * (0.25 + k * 0.06)
+			p0.y = maxf(p0.y, 0.03)
+			p0.x += sin(f * PI * 1.5 + k) * 0.12
+			pts.append(p0)
+		_cable_path(pts, 0.016 + (k % 2) * 0.003, cm)
+	# dos cables cortados cuelgan en lazo bajo la bandeja (la punta del rojo saca chispas)
+	for k in 2:
+		var cm2: StandardMaterial3D = P.textured("rubber", cols[k + 1], 0.55, 0.0, 3.0)
+		var a2 := A.lerp(B, 0.35 + k * 0.12) + Vector3(0, -0.04, 0)
+		var tip2 := Vector3(CXc - 0.4 + k * 0.25, 1.35, z + 0.15 - k * 0.2)
+		_cable_path([a2, a2.lerp(tip2, 0.4) + Vector3(0, -0.18, 0), a2.lerp(tip2, 0.75) + Vector3(0.05, -0.12, 0), tip2], 0.016, cm2)
+		var cu := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.008
+		cy.bottom_radius = 0.01
+		cy.height = 0.03
+		cu.mesh = cy
+		cu.material_override = P.mats["M_copper"]
+		cu.position = tip2 + Vector3(0, -0.02, 0)
+		b.add_child(cu)
+	# el ducto cedio: un tramo cuelga inclinado hasta 1,4 m
+	var duct: Node3D = P.spawn("ducto", b, Vector3(9.75, 2.3, z), PI * 0.5)
+	duct.rotation.x = 0.55
+	duct.scale = Vector3(1.6, 1, 1)
+	# obstaculo: de 1,25 m hacia arriba no se pasa de pie (el jugador agachado mide 1,1 m)
+	var ob: StaticBody3D = StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bxs := BoxShape3D.new()
+	bxs.size = Vector3(XB - XA, 1.4, 1.2)
+	cs.shape = bxs
+	ob.add_child(cs)
+	ob.position = Vector3(CXc, 1.3 + 0.7, z)
+	b.add_child(ob)
+	# planchones de shotcrete caidos (piezas irregulares) y la malla rota colgando del techo
+	var rock: Material = b.M["shot"]
+	for k in 11:
+		var rm := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		var s: float = b.rng.randf_range(0.1, 0.32)
+		sm.radius = s * 0.5
+		sm.height = s
+		sm.radial_segments = 7
+		sm.rings = 4
+		rm.mesh = sm
+		rm.material_override = rock
+		rm.scale = Vector3(b.rng.randf_range(1.0, 1.8), b.rng.randf_range(0.35, 0.6), b.rng.randf_range(0.8, 1.4))
+		rm.position = Vector3(b.rng.randf_range(XA + 0.3, XB - 0.6), s * 0.12, z + b.rng.randf_range(-1.6, 1.4))
+		rm.rotation = Vector3(b.rng.randf_range(-0.3, 0.3), b.rng.randf() * TAU, b.rng.randf_range(-0.3, 0.3))
+		b.add_child(rm)
+	var torn: MeshInstance3D = b._flat_box(Vector3(0.9, 0.01, 0.7), Vector3(CXc - 0.3, CROWN - 0.35, z + 0.2), malla)
+	torn.rotation = Vector3(0.9, 0.3, 0.2)
+	torn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b._bits(rock, Vector3(CXc, 0.0, z), Vector2(1.2, 1.5), 90, 0.03)
+	b._decal("decal_humedad", Vector3(CXc - 0.3, CROWN - 0.1, z + 0.2), Vector3(1.4, 0.4, 1.8), Vector3(PI, 0, 0), 0.9, Color(0.35, 0.3, 0.25))
+	# cinta de peligro improvisada por el guardia, amarrada a la cercha
+	level._tape(Vector3(XA + 0.15, 1.1, z - 2.2), Vector3(XB - 0.2, 1.05, z - 2.2))
+	level._sign("¡PRECAUCIÓN!\nPASE AGACHADO", Vector3(CXc - 0.8, 0.9, z - 2.25), PI, Color(0.1, 0.1, 0.1), 48, 0.0014, true, "posts")
+	# chispas de la punta cortada de un cable
+	var tip := Vector3(CXc - 0.4, 1.35, z + 0.15)
+	var pmm := ParticleProcessMaterial.new()
+	pmm.direction = Vector3(0, -0.3, 1)
+	pmm.spread = 70.0
+	pmm.initial_velocity_min = 1.2
+	pmm.initial_velocity_max = 3.0
+	pmm.gravity = Vector3(0, -9.8, 0)
+	pmm.scale_min = 0.4
+	pmm.scale_max = 1.0
+	spark = GPUParticles3D.new()
+	spark.process_material = pmm
+	var q := SphereMesh.new()
+	q.radius = 0.008
+	q.height = 0.016
+	q.radial_segments = 4
+	q.rings = 2
+	q.material = P.flat(Color(1.0, 0.7, 0.3), 0.3, 8.0)
+	spark.draw_pass_1 = q
+	spark.amount = 28
+	spark.lifetime = 0.7
+	spark.one_shot = true
+	spark.explosiveness = 0.9
+	spark.emitting = false
+	spark.position = tip
+	spark.visibility_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
+	b.add_child(spark)
+	spark_light = OmniLight3D.new()
+	spark_light.light_color = Color(0.7, 0.85, 1.0)
+	spark_light.light_energy = 0.0
+	spark_light.omni_range = 4.0
+	spark_light.position = tip
+	b.add_child(spark_light)
+	# polvo que sigue cayendo de la grieta
+	var fm := ParticleProcessMaterial.new()
+	fm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	fm.emission_box_extents = Vector3(0.5, 0.02, 0.6)
+	fm.gravity = Vector3(0, -0.9, 0)
+	fm.initial_velocity_max = 0.05
+	fm.scale_min = 0.4
+	fm.scale_max = 1.2
+	trickle = GPUParticles3D.new()
+	trickle.process_material = fm
+	trickle.draw_pass_1 = b.soft_particle_mat(Color(0.78, 0.72, 0.62, 0.45), 0.03)[1]
+	trickle.amount = 40
+	trickle.lifetime = 3.5
+	trickle.position = Vector3(CXc - 0.3, CROWN - 0.1, z + 0.2)
+	trickle.visibility_aabb = AABB(Vector3(-2, -4, -2), Vector3(4, 4.5, 4))
+	b.add_child(trickle)
+
+
+# ------------------------------------------------------------------ tramo sur: pizarra, plano, fuga de aire
+func _south_stretch() -> void:
+	var wx := XA + 0.06
+	var pz: Node3D = b.examine("pizarra", Vector3(wx + 0.02, 1.5, -11.5), PI * 0.5, "Leer la pizarra de turno",
+			"Turno C · nivel -640 · galería 7\nTronadura programada 03:10. Revisar sondaje G7-13 antes del disparo.\nAbajo, con otra letra: «PERFO-2 dice que el eco suena raro».", "papel")
+	var notes := Label3D.new()
+	notes.text = "TURNO C  ·  -640  ·  G7\n- Tronadura 03:10\n- Sondaje G7-13: ¿hueco?\n- PERFO-2 baja c/ cuadrilla\n- Guardar el pan (Galen)\n\n      «el eco suena raro»"
+	notes.font_size = 34
+	notes.pixel_size = 0.0016
+	notes.modulate = Color(0.12, 0.16, 0.35)
+	notes.outline_size = 0
+	notes.shaded = true
+	notes.double_sided = false
+	notes.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	notes.position = Vector3(0.0, 0.0, 0.025)
+	pz.add_child(notes)
+	# plano de evacuacion en el muro oriente
+	var ex := XB - 0.08
+	level._poster("poster_evacuacion", Vector3(ex - 0.03, 1.6, -10.6), -PI * 0.5, Vector2(1.5, 0.91))
+	b.examine("mapa_papel", Vector3(ex, 1.1, -10.6), PI * 0.5, "Mirar el plano de evacuación",
+			"PLANO DE EVACUACIÓN · ESTACIÓN Y ACCESO\nUsted está aquí: PK 0+035.\nRefugio más cercano: estación operativa (18 personas, 36 h).", "papel")
+	level._sign("VÍA DE EVACUACIÓN  →  JAULA 1", Vector3(XB - 0.05, 2.0, -6.5), -PI * 0.5, Color(0.95, 0.75, 0.15), 48, 0.0016)
+	level._sign("VÍA DE EVACUACIÓN  →  JAULA 1", Vector3(XA + 0.05, 2.0, -19.5), PI * 0.5, Color(0.95, 0.75, 0.15), 48, 0.0016)
+	# segundo sensor de gases con su lectura
+	var gs: Node3D = b.spawn("sensor_gas", Vector3(XB - 0.06, 1.6, -13.5), -PI * 0.5)
+	_screen_text(gs, "CO   7 ppm\nO2  20.7 %\nCH4  0.0 %", Vector3(0, 0.06, 0.05), Color(1.0, 0.55, 0.2))
+	# fuga en una union del aire comprimido: soplido con polvo, y una gotera del agua con charco
+	var leak_at := Vector3(XA + 0.2, 2.5, -6.0)
+	b._wall_plate(Vector3(XA + 0.03, 2.5, -6.0), Vector3.RIGHT)
+	var lm := ParticleProcessMaterial.new()
+	lm.direction = Vector3(1, -0.3, 0.2)
+	lm.spread = 18.0
+	lm.initial_velocity_min = 1.6
+	lm.initial_velocity_max = 2.6
+	lm.damping_min = 2.0
+	lm.damping_max = 3.0
+	lm.gravity = Vector3(0, 0.05, 0)
+	lm.scale_min = 0.6
+	lm.scale_max = 1.8
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.2))
+	sc.add_point(Vector2(1, 1.0))
+	var st := CurveTexture.new()
+	st.curve = sc
+	lm.scale_curve = st
+	air_leak = GPUParticles3D.new()
+	air_leak.process_material = lm
+	air_leak.draw_pass_1 = b.soft_particle_mat(Color(0.85, 0.85, 0.82, 0.18), 0.06)[1]
+	air_leak.amount = 50
+	air_leak.lifetime = 1.4
+	air_leak.position = leak_at
+	air_leak.visibility_aabb = AABB(Vector3(-1, -2, -1), Vector3(4, 3, 2))
+	b.add_child(air_leak)
+	b._emitter("fuga_aire", leak_at, -12.0, 12.0)            # Pixabay: Air Hiss
+	b._drip(Vector3(XA + 0.16, 2.2, -4.2))
+	b._decal("decal_aceite", Vector3(XA + 0.45, 0.0, -4.1), Vector3(0.9, 0.05, 0.7), Vector3.ZERO, 0.6, Color(0.55, 0.65, 0.7))
+	b._decal("decal_humedad", Vector3(XA + 0.05, 1.3, -4.2), Vector3(0.6, 0.2, 2.2), Vector3(0, 0, PI * 0.5), 0.75)
+	# huellas de botas embarradas del turno C (bajaron a las 22:00) y una de robot
+	for k in 14:
+		var zz := -2.0 - k * 1.9
+		var off := 0.11 if k % 2 == 0 else -0.11
+		b._decal("bootprint", Vector3(CXc - 0.5 + off, 0.0, zz), Vector3(0.18, 0.05, 0.38), Vector3(0, PI, 0), 0.25)
+	level._sign("ESTACIÓN OPERATIVA  ·  TURNO C", Vector3(CXc, CROWN - 0.55, -1.2), PI, Color("C99B50"), 60, 0.0018)
+	_beacon(Vector3(CXc - 0.9, CROWN - 0.12, -12.0))
+
+
+# ------------------------------------------------------------------ cortina de ventilacion (lamas de goma)
+var strips: Array = []             # [pivote, tramo bajo, x, angulo, vel, angulo_bajo, vel_bajo]
+const CURTAIN_Z := -0.6
+
+
+func _curtain() -> void:
+	## Cortina de ventilacion de lamas de goma negra (Cambios.docx): cerrada de muro a muro, lamas de 20 cm
+	## traslapadas. Cada lama es un pendulo de dos tramos (arriba rigido, abajo flexible): al pasar el
+	## jugador se levantan y se apartan, y vuelven solas con un vaiven corto. Fisica liviana hecha a mano.
+	var z := CURTAIN_Z
+	b._flat_box(Vector3(XB - XA, 0.14, 0.12), Vector3(CXc, 2.72, z), P.mats["M_steel_dark"])
+	# PVC ahumado semitransparente (como las cortinas de lamas reales): se adivina la luz de la estacion detras
+	var rub: StandardMaterial3D = P.textured("rubber", Color(0.16, 0.17, 0.17, 0.82), 0.35, 0.0, 3.0)
+	rub.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	rub.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rub.metallic_specular = 0.7
+	var x := XA + 0.12
+	var i := 0
+	while x < XB - 0.08:
+		var piv := Node3D.new()
+		piv.position = Vector3(x, 2.66, z + (0.008 if i % 2 == 0 else -0.008))
+		piv.rotation.y = b.rng.randf_range(-0.09, 0.09)
+		b.add_child(piv)
+		var up_m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.2, 1.3, 0.006)
+		up_m.mesh = bm
+		up_m.material_override = rub
+		up_m.position = Vector3(0, -0.65, 0)
+		piv.add_child(up_m)
+		var low := Node3D.new()
+		low.position = Vector3(0, -1.3, 0)
+		piv.add_child(low)
+		var lo_m := MeshInstance3D.new()
+		var bm2 := BoxMesh.new()
+		bm2.size = Vector3(0.2, 1.28, 0.006)
+		lo_m.mesh = bm2
+		lo_m.material_override = rub
+		lo_m.position = Vector3(0, -0.64, 0)
+		low.add_child(lo_m)
+		# grampa de la lama al riel
+		b._flat_box(Vector3(0.18, 0.05, 0.03), Vector3(x, 2.64, z), P.mats["M_galv"])
+		strips.append([piv, low, x, 0.0, 0.0, 0.0, 0.0])
+		x += 0.17
+		i += 1
+
+
+func _curtain_process(d: float) -> void:
+	var w = level.world
+	if w == null or w.player == null or strips.is_empty():
+		return
+	var pp: Vector3 = w.player.global_position
+	var near := absf(pp.z - CURTAIN_Z) < 1.2
+	var pv: Vector3 = w.player.velocity
+	for st in strips:
+		var dx: float = absf(pp.x - float(st[2]))
+		var target := 0.0
+		if near and dx < 0.36:
+			# el cuerpo empuja la lama hacia donde camina el jugador; mas cerca, mas se levanta
+			var side := signf(pp.z - CURTAIN_Z)
+			var push := clampf(1.0 - absf(pp.z - CURTAIN_Z) / 0.55, 0.0, 1.0) * clampf(1.0 - dx / 0.36, 0.0, 1.0)
+			target = side * push * 1.15
+			if absf(pv.z) > 0.2:
+				target = -signf(pv.z) * push * 1.25
+		# resorte amortiguado (tramo alto) y el tramo bajo sigue con retardo y algo de latigazo
+		var a: float = st[3]
+		var v: float = st[4]
+		v += ((target - a) * 38.0 - v * 6.5) * d
+		a += v * d
+		st[3] = a
+		st[4] = v
+		var a2: float = st[5]
+		var v2: float = st[6]
+		v2 += ((target * 0.6 - a2) * 26.0 - v2 * 4.0 - v * 0.6) * d
+		a2 += v2 * d
+		st[5] = a2
+		st[6] = v2
+		(st[0] as Node3D).rotation.x = a
+		(st[1] as Node3D).rotation.x = a2
+
+
+# ------------------------------------------------------------------ ambiente: polvo, sonido
+func _atmosphere() -> void:
+	var dust: GPUParticles3D = b.dust_node(Vector3(1.5, 1.4, 19.0), 380)
+	dust.position = Vector3(CXc, 1.6, (ZS + ZN) * 0.5)
+	b.add_child(dust)
+	for z in [-30.0, -18.0, -6.0]:
+		_seal(b._emitter("amb_vent", Vector3(9.6, 3.0, z), -24.0, 12.0, 0.85 + absf(z) * 0.003))
+	# fondo industrial lejano (Pixabay) que llega por la galeria
+	_seal(b._emitter("amb_pasillo", Vector3(CXc, 2.0, ZN + 1.0), -18.0, 30.0))
+	# zumbido del fluorescente danado (sube y baja con el parpadeo)
+	for f in flicker:
+		var e: AudioStreamPlayer3D = b._emitter("fluorescente", (f[0] as Node3D).position, -14.0, 9.0)
+		f.append(e)
+
+
+func _seal(e: AudioStreamPlayer3D) -> void:
+	sealed_snd.append([e, e.volume_db])
+	e.volume_db = -80.0
+
+
+# ------------------------------------------------------------------ CENTINELA S-1
+func _guard() -> void:
+	var Robot = load("res://game/robot.gd")
+	var r = Robot.new()
+	b.add_child(r)
+	r.position = GUARD_SPOT
+	r.rotation.y = PI                        # vigila la puerta del vestibulo
+	r.setup(level, "CENTINELA S-1", Color(0.86, 0.52, 0.12), 0.45, "robot_guardia")
+	r.look_points = [b.points["acceso"]]
+	r.base = b
+	var sb: StaticBody3D = level._inter(r.position, Vector3(0.9, 2.2, 0.9), {"kind": "talk", "who": "guardia", "name": "CENTINELA S-1"}, true)
+	sb.set_meta("robot", r)
+	r.talk_body = sb
+	b.robots["guardia"] = r
+	guard = r
+	scan_light = SpotLight3D.new()           # barrido de identificacion (rojo) al recibir al jefe
+	scan_light.light_color = Color(1.0, 0.25, 0.15)
+	scan_light.spot_angle = 4.0
+	scan_light.spot_range = 7.0
+	scan_light.light_energy = 0.0
+	scan_light.light_volumetric_fog_energy = 4.0
+	scan_light.position = Vector3(0, 0.14, 0.16)
+	scan_light.rotation.y = PI
+	r.head.add_child(scan_light)
+
+
+func scan() -> void:
+	scan_t = 2.6
+
+
+func take_pack() -> void:
+	pack_node.visible = false
+	for ch in pack_node.get_children():
+		if ch is StaticBody3D:
+			ch.queue_free()
+
+
+func take_helmet() -> void:
+	helmet_node.visible = false
+	for ch in helmet_node.get_children():
+		if ch is StaticBody3D:
+			ch.queue_free()
+
+
+func _process(d: float) -> void:
+	t += d
+	var w = level.world
+	_curtain_process(d)
+	for bc in beacons:
+		(bc[0] as Node3D).rotation.y += d * 5.5
+		(bc[1] as SpotLight3D).rotation.x = -0.5
+	# fluorescente danado: parpadeo irregular con zumbido de arranque
+	flick_t -= d
+	if flick_t <= 0.0:
+		flick_t = randf_range(0.04, 0.35) if randf() < 0.7 else randf_range(1.0, 3.5)
+		for f in flicker:
+			var on := randf() < 0.55
+			(f[0] as OmniLight3D).light_energy = float(f[1]) * (1.0 if on else 0.05)
+			(f[2] as StandardMaterial3D).emission_energy_multiplier = 3.0 if on else 0.1
+			if f.size() > 3:
+				(f[3] as AudioStreamPlayer3D).volume_db = -12.0 if on else -26.0
+	# chispas intermitentes del cable cortado
+	spark_t -= d
+	if spark_t <= 0.0:
+		spark_t = randf_range(2.5, 7.0)
+		spark.restart()
+		spark_light.light_energy = 3.0
+		if w != null and w.mode == "play":
+			w.play3d("chispa", spark.global_position, -8.0)
+	spark_light.light_energy = move_toward(spark_light.light_energy, 0.0, d * 18.0)
+	# letrero LED corrido
+	led_scroll += d * 6.0
+	var n := LED_TEXT.length()
+	var s := int(led_scroll) % n
+	led_label.text = (LED_TEXT + LED_TEXT).substr(s, 26)
+	# alarma: lejana y suave (pedido 15-11), solo despues de abrir la puerta del vestibulo
+	if alarm_on and not sealed and w != null and w.mode == "play":
+		alarm_t -= d
+		if alarm_t <= 0.0:
+			alarm_t = 9.0
+			w.play3d("alarma", Vector3(XA + 0.15, 2.85, -24.0), -19.0, 1.0, 5.0)
+			w.play3d("alarma", Vector3(CXc, 2.8, -39.5), -23.0, 1.0, 4.0)
+		if w.player.global_position.z > ZS + 1.5:
+			alarm_on = false
+	# la puerta hermetica se cierra a la espalda del jefe cuando ya entro a la sala
+	if entry_state == "open" and w != null and w.mode == "play" and w.player.global_position.z > VEST.w + 1.2:
+		entry_state = "locked"
+		slide(entry_leaf, false, 2.2)
+		entry_lamp.albedo_color = Color(1.0, 0.1, 0.06)
+		entry_lamp.emission = Color(1.0, 0.1, 0.06)
+	# barrido rojo de identificacion del guardia
+	if scan_light != null:
+		scan_t -= d
+		scan_light.light_energy = 6.0 if scan_t > 0.0 else move_toward(scan_light.light_energy, 0.0, d * 8.0)
+		if scan_t > 0.0:
+			scan_light.rotation.x = -0.15 + sin(scan_t * 3.0) * 0.32
