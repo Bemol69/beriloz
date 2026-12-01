@@ -55,7 +55,7 @@ var fade: MeshInstance3D
 var fade_mat: StandardMaterial3D
 
 var hud: Node3D                          # HUD de gases en la visera (vr_hud.gd)
-const RENDER_SCALE := 0.85
+const RENDER_SCALE := 0.8
 const WORLD_SCALE := 1.1
 var perf_skip := ""                       # solo la medicion de rendimiento
 var sim := {}                            # prueba sin casco: "l_stick"/"r_stick" Vector2, "r_trigger_click" bool...
@@ -128,6 +128,8 @@ func setup(w) -> void:
 	if "--autotest" in world.args and not "--vrtuto" in world.args:
 		tut.enabled = false                # las otras pruebas no esperan tarjetas
 	print("VR listo: casco=%s fisica=%d Hz" % [live, Engine.physics_ticks_per_second])
+	if "--vrarranque" in world.args:
+		_boot_probe.call_deferred()
 
 
 # ------------------------------------------------------------------ armado
@@ -261,7 +263,7 @@ func _build_laser() -> void:
 func _build_panel() -> void:
 	ui_vp = SubViewport.new()
 	ui_vp.name = "InterfazVR"
-	ui_vp.size = Vector2i(1708, 960)
+	ui_vp.size = Vector2i(1366, 768)          # (01-12 noche) 1,6x en vez de 2x: casi igual de nitido, menos pixeles
 	ui_vp.size_2d_override = Vector2i(854, 480)
 	ui_vp.size_2d_override_stretch = true
 	ui_vp.transparent_bg = true
@@ -332,7 +334,7 @@ func _patch_world() -> void:
 ## casco cuesta mucho (o no existe en Mobile) se apaga; la niebla volumetrica pasa a niebla de distancia oscura,
 ## asi las galerias siguen tragandose la luz. Las luces lejanas se apagan solas por distancia y solo las mas
 ## cercanas al jugador proyectan sombra (ademas de la lampara del casco).
-var SHADOW_LIGHTS := 1                 # luces con sombra a la vez (sin contar la lampara del casco)
+var SHADOW_LIGHTS := 0                 # luces con sombra a la vez (sin contar la lampara del casco)
 const SHADOW_DIST := 10.0
 var LIGHT_FADE := 18.0                 # m: desde aqui la luz se desvanece y deja de calcularse
 var lights: Array = []
@@ -380,17 +382,34 @@ var amb_base := 0.02
 var amb_set := -1.0
 const AMB_MIN := 0.07
 var vis_done := {}
-var MAX_LIGHTS := 6
+var MAX_LIGHTS := 4
+const VR_NEAR := [7.0, 12.0, 22.0]        # distancia de dibujo: chico, mediano, grande
 var use_vis_ranges := true
+
+
+## Un recorrido completo al empezar; despues solo lo que entra a la escena (node_added). Antes se recorrian
+## los ~5000 nodos cada 4 s: en la CPU del Quest eso era un tiron periodico.
+var pending: Array = []
+var _hooked := false
 
 
 func _scan_lights() -> void:
 	lights.clear()
 	all_lights.clear()
-	for n in get_tree().root.find_children("*", "Light3D", true, false):
+	for n in get_tree().root.find_children("*", "Node3D", true, false):
+		_register(n)
+	if not _hooked:
+		_hooked = true
+		get_tree().node_added.connect(func(n: Node):
+			if n is Light3D or n is GeometryInstance3D:
+				pending.append(n))
+
+
+func _register(n: Node) -> void:
+	if n is Light3D:
 		var l := n as Light3D
-		if l is DirectionalLight3D or l == player.lamp:
-			continue
+		if l is DirectionalLight3D or l == player.lamp or all_lights.has(l):
+			return
 		if not l.has_meta("vr_sh"):
 			l.set_meta("vr_sh", l.shadow_enabled)
 			l.distance_fade_enabled = true
@@ -399,40 +418,55 @@ func _scan_lights() -> void:
 		all_lights.append(l)
 		if l.get_meta("vr_sh"):
 			lights.append(l)
-	for n in get_tree().root.find_children("*", "GPUParticles3D", true, false):
+	elif n is GPUParticles3D:
 		var gp := n as GPUParticles3D
 		if not gp.has_meta("vr_amt"):
 			gp.set_meta("vr_amt", gp.amount)
 			gp.amount = maxi(1, int(gp.amount * 0.5))       # la mitad de particulas: casi igual en el casco
-	_vis_ranges()
+		_vis_range(gp)
+	elif n is GeometryInstance3D:
+		_vis_range(n as GeometryInstance3D)
+
+
+func _process_pending() -> void:
+	if pending.is_empty():
+		return
+	var batch := pending.duplicate()
+	pending.clear()
+	for n in batch:
+		if is_instance_valid(n) and (n as Node).is_inside_tree():
+			_register(n)
 
 
 ## Distancia de dibujo segun el tamano del objeto (solo una vez por malla).
 func _vis_ranges() -> void:
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		_vis_range(n as GeometryInstance3D)
+
+
+func _vis_range(gi: GeometryInstance3D) -> void:
 	if not use_vis_ranges:
 		return
-	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
-		var gi := n as GeometryInstance3D
-		var id := gi.get_instance_id()
-		if vis_done.has(id) or gi.visibility_range_end > 0.0:
-			continue
-		vis_done[id] = true
-		if gi is MeshInstance3D and (gi as MeshInstance3D).mesh == null:
-			continue
-		if gi is MultiMeshInstance3D and _split_multimesh(gi as MultiMeshInstance3D):
-			continue
-		if gi.is_ancestor_of(player) or player.is_ancestor_of(gi) or is_ancestor_of(gi):
-			continue                       # lo que va con el jugador (manos, picota, GPS, paneles) siempre
-		var sz := gi.get_aabb().size * gi.global_basis.get_scale()
-		var big := maxf(sz.x, maxf(sz.y, sz.z))
-		if big < 0.6:
-			gi.visibility_range_end = 9.0
-		elif big < 2.5:
-			gi.visibility_range_end = 14.0
-		elif big < 12.0:
-			gi.visibility_range_end = 28.0
-		gi.visibility_range_end_margin = 1.5
-		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	var id := gi.get_instance_id()
+	if vis_done.has(id) or gi.visibility_range_end > 0.0:
+		return
+	vis_done[id] = true
+	if gi is MeshInstance3D and (gi as MeshInstance3D).mesh == null:
+		return
+	if gi is MultiMeshInstance3D and _split_multimesh(gi as MultiMeshInstance3D):
+		return
+	if gi.is_ancestor_of(player) or player.is_ancestor_of(gi) or is_ancestor_of(gi):
+		return                       # lo que va con el jugador (manos, picota, GPS, paneles) siempre
+	var sz := gi.get_aabb().size * gi.global_basis.get_scale()
+	var big := maxf(sz.x, maxf(sz.y, sz.z))
+	if big < 0.6:
+		gi.visibility_range_end = VR_NEAR[0]
+	elif big < 2.5:
+		gi.visibility_range_end = VR_NEAR[1]
+	elif big < 12.0:
+		gi.visibility_range_end = VR_NEAR[2]
+	gi.visibility_range_end_margin = 1.5
+	gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 
 ## MultiMesh de una galeria entera (piedras, pernos, mensulas: 60-90 m y hasta 78 mil triangulos) se dibujaba
@@ -489,10 +523,10 @@ func _split_multimesh(mmi: MultiMeshInstance3D) -> bool:
 
 
 func _update_lights(d: float) -> void:
-	lights_scan_t -= d
 	if lights_scan_t <= 0.0:
-		lights_scan_t = 4.0                    # aparecen luces nuevas al cambiar de zona
+		lights_scan_t = 1e9                    # una sola vez; lo nuevo llega por node_added
 		_scan_lights()
+	_process_pending()
 	lights_t -= d
 	if lights_t > 0.0:
 		return
@@ -582,7 +616,6 @@ func _poll_input(d: float) -> void:
 	for s in ["l", "r"]:
 		for b in ["trigger_click", "grip_click", "ax_button", "by_button", "menu_button", "primary_click"]:
 			ed[s + b] = _edge(s, b)
-	_watch_left(d)
 	var um: String = world.ui_mode
 	var playing: bool = world.mode == "play" and um == ""
 	if one_hand:
@@ -596,14 +629,10 @@ func _poll_input(d: float) -> void:
 	if ed["lby_button"] == 1:
 		_tap(KEY_TAB)
 	if um == "inv":
+		# (01-12 noche) gatillo, grip y clic izquierdos ya no cambian de bolsillo: los dedos descansan ahi y se
+		# activaban solos. Bolsillos: stick izquierdo a los lados. X combina.
 		if ed["lax_button"] == 1:
 			_tap(KEY_C)
-		if ed["ltrigger_click"] == 1:
-			_tap(KEY_1)
-		if ed["lgrip_click"] == 1:
-			_tap(KEY_2)
-		if ed["lprimary_click"] == 1:
-			_tap(KEY_3)
 		var ls := _stick("l")                              # stick izq. a los lados: bolsillo anterior/siguiente
 		if absf(ls.x) > 0.7 and pocket_ready:
 			pocket_ready = false
@@ -616,8 +645,7 @@ func _poll_input(d: float) -> void:
 		if ed["ltrigger_click"] == 1:
 			_tap(KEY_M)
 		if ed["lprimary_click"] == 1:
-			run_on = not run_on
-			_buzz(ctl_l, 0.25 if run_on else 0.1, 0.04)
+			_sprint_click(ctl_l)
 		if ed["lgrip_click"] == 1:
 			_grab(ctl_l, false)
 	elif um == "map" and ed["ltrigger_click"] == 1:
@@ -637,8 +665,6 @@ func _poll_right(d: float, ed: Dictionary, um: String, playing: bool) -> void:
 			_tap(KEY_Q)                                    # B: sacar o guardar la picota
 			_buzz(ctl_r, 0.3, 0.05)
 	if playing:
-		if ed["rprimary_click"] == 1:
-			_tap(KEY_Q)
 		if ed["rgrip_click"] == 1 and not _pick_out():
 			_grab(ctl_r, true)
 	# --- stick derecho: giro en el juego, flechas en los menus
@@ -652,13 +678,21 @@ func _poll_right(d: float, ed: Dictionary, um: String, playing: bool) -> void:
 
 ## Gatillo derecho: "E" (usar / aceptar), mantenido como E mantenida (bajar el pique); con la picota en la mano y
 ## nada enfocado, un golpe corto.
+## (01-12 noche) En el juego libre el gatillo SOLO usa lo que apunta el rayo o toca la mano (o da un golpe con la
+## picota en la mano); si no hay nada, no hace nada. En la mochila el gatillo no usa objetos (eso es A): antes se
+## comian o gastaban cosas sin querer.
 func _right_trigger(ed: Dictionary, playing: bool) -> void:
 	if ed["rtrigger_click"] == 1:
-		if playing and player.focus == null and world.pickaxe != null and world.pickaxe.out:
-			world.pickaxe.swing()
-		else:
-			_key(KEY_E, true)
-			e_down = true
+		var um: String = world.ui_mode
+		if playing and player.focus == null:
+			if world.pickaxe != null and world.pickaxe.out:
+				world.pickaxe.swing()
+				_buzz(ctl_r, 0.15, 0.03)
+			return
+		if um == "inv":
+			return
+		_key(KEY_E, true)
+		e_down = true
 		_buzz(ctl_r, 0.15, 0.03)
 	elif ed["rtrigger_click"] == -1 and e_down:
 		_key(KEY_E, false)
@@ -708,7 +742,9 @@ func _turn_crouch(rs: Vector2, playing: bool) -> void:
 ##   B + A              lampara del casco     B + gatillo        abrir y cerrar la mochila
 ##   B + grip           pausa
 ## En la mochila: stick elige, A usa, gatillo combina, grip cambia de bolsillo, B cierra.
-## Se prende solo si el mando izquierdo no aparece por unos segundos, y a mano en la pausa ("Modo una mano").
+## Se prende a mano: Ajustes del menu principal o la pausa ("Una mano"). (01-12 noche: se prendia solo si el mando
+## izquierdo perdia seguimiento, pero en el Quest el mando se duerme quieto y el modo saltaba de un lado a otro,
+## cambiando los botones y repitiendo tarjetas del tutorial. _watch_left queda sin uso.)
 var one_hand := false
 var one_auto := false                     # lo prendio la deteccion del mando izquierdo (se apaga si vuelve)
 var l_missing_t := 0.0
@@ -749,24 +785,47 @@ func _watch_left(d: float) -> void:
 # ------------------------------------------------------------------ MENU PRINCIPAL EN EL CASCO
 ## El jugador queda parado en la galeria del menu (menu_mina.gd), sin fisica: no hay piso ahi y la vista no
 ## se mueve sola. Al bajar a la mina vuelve la fisica (el prologo y _start_play lo ponen en el pasillo).
-var in_menu := false
+## (01-12 noche, en el Quest) Al salir del menu el cuerpo se quedaba en la galeria del menu, lejos del mapa y sin
+## piso: el juego empezaba en el vacio (pantalla negra y caida). Ahora se guarda donde estaba y se devuelve.
+var in_menu := false                      # menu principal: sin panel de avisos
+var frozen := false                       # cuerpo quieto en una escena (menu o prologo)
+var saved_pos := Vector3.ZERO
+var saved_yaw := 0.0
 
 
-func enter_menu(pos: Vector3) -> void:
-	in_menu = true
+func freeze_at(pos: Vector3, yaw: float) -> void:
+	if not frozen:
+		saved_pos = player.global_position
+		saved_yaw = player.yaw
+	frozen = true
 	player.set_physics_process(false)
 	player.velocity = Vector3.ZERO
 	player.global_position = pos
-	player.yaw = 0.0
-	player.rotation.y = 0.0
+	player.yaw = yaw
+	player.rotation.y = yaw
 	origin.position = Vector3(0.0, origin.position.y, 0.0)
 
 
-func exit_menu() -> void:
-	if not in_menu:
-		return
+func unfreeze() -> void:
 	in_menu = false
+	if not frozen:
+		return
+	frozen = false
+	player.global_position = saved_pos
+	player.yaw = saved_yaw
+	player.rotation.y = saved_yaw
+	player.velocity = Vector3.ZERO
+	origin.position = Vector3(0.0, origin.position.y, 0.0)
 	player.set_physics_process(true)
+
+
+func enter_menu(pos: Vector3) -> void:
+	freeze_at(pos, 0.0)
+	in_menu = true
+
+
+func exit_menu() -> void:
+	in_menu = false               # el cuerpo sigue quieto durante el prologo; se suelta al empezar el juego
 
 
 func set_one_hand(on: bool, save := true) -> void:
@@ -869,8 +928,7 @@ func _poll_one_hand(d: float, ed: Dictionary, um: String, playing: bool) -> void
 		if playing and ed["rgrip_click"] == 1 and not _pick_out() and not _gps_out():
 			_grab(ctl_r, true)
 	if playing and ed["rprimary_click"] == 1:
-		run_on = not run_on
-		_buzz(ctl_r, 0.25 if run_on else 0.1, 0.04)
+		_sprint_click(ctl_r)
 	if um in NAV_MODES or world.mode == "menu":
 		_nav(d, rs)
 	else:
@@ -903,9 +961,38 @@ func move_input() -> Vector2:
 	return Vector2(v.x, -v.y)
 
 
+## Correr (como en Metro Awakening): clic al stick de caminar. Antes se apagaba en el mismo cuadro si al hundir el
+## stick este quedaba al centro (lo normal), y casi nunca corria. Ahora: el clic lo deja listo 1,5 s esperando que
+## uno camine; corriendo, se apaga al soltar el stick un momento (0,35 s) o con otro clic. Correr endereza al
+## que estaba agachado con el stick.
+var run_moved := false
+var run_idle := 0.0
+
+
+func _sprint_click(c: XRController3D) -> void:
+	if run_on and run_moved:
+		run_on = false
+		_buzz(c, 0.1, 0.04)
+		return
+	run_on = true
+	run_moved = false
+	run_idle = 0.0
+	crouch_on = false
+	_buzz(c, 0.25, 0.04)
+
+
 func run_input() -> bool:
-	if _move_stick() == Vector2.ZERO:
-		run_on = false                    # al soltar el stick se deja de correr (como en la mayoria de juegos VR)
+	if not run_on:
+		return false
+	var mv := _move_stick()
+	var dt := get_physics_process_delta_time()
+	if mv.length() > 0.45:
+		run_moved = true
+		run_idle = 0.0
+	elif mv.length() < 0.2:
+		run_idle += dt
+		if run_idle > (0.35 if run_moved else 1.5):
+			run_on = false
 	return run_on
 
 
@@ -1144,7 +1231,7 @@ func _update_panel(d: float) -> void:
 
 func _update_fade(d: float) -> void:
 	var a: float = world.ui.fade_r.color.a
-	if world.mode == "intro" or (world.mode == "menu" and not in_menu):
+	if (world.mode == "intro" and not frozen) or (world.mode == "menu" and not in_menu):
 		a = 1.0
 	a = maxf(a, wall_k)
 	var col := Color(0, 0, 0, a)
@@ -1243,6 +1330,10 @@ func _set_hz() -> void:
 		var rates: Array = ox.get_available_display_refresh_rates()
 		if rates.has(72.0) or rates.has(72):
 			ox.display_refresh_rate = 72.0
+			# (01-12 noche) el visor aplica el cambio un poco despues: leerlo al tiro devolvia 90/120 y la fisica
+			# quedaba a otro ritmo que la imagen (el cuerpo avanzaba a saltos = la pantalla tiritaba)
+			Engine.physics_ticks_per_second = 72
+			return
 	_sync_hz.call_deferred()
 
 
@@ -1379,7 +1470,7 @@ func run_tut_test() -> void:
 	# a lo largo de la prueba se va fotografiando cada tarjeta a medio camino
 	var watch := func() -> void:
 		pass
-	await w._wait(1.5)
+	await w._wait(1.5 + tut.START_DELAY)      # la bienvenida espera unos segundos a proposito
 	await _tut_shot("bienvenida")
 	await w._wait(1.0)
 	await _press("r_ax_button")
@@ -1775,7 +1866,8 @@ func run_play_test() -> void:
 	tut.reset()
 	tut.enabled = true                       # primera partida: el tutorial sale de verdad
 	if "--unamano" in w.args:
-		sim["l_off"] = true                  # se juega solo con el mando derecho (el modo se prende solo)
+		set_one_hand(true, false)            # se juega solo con el mando derecho
+		sim["l_off"] = true
 		print("VR PARTIDA con una mano")
 	var errs := []
 	w._start_play()
@@ -1878,6 +1970,21 @@ func _b_combo(btn: String, stick := Vector2.ZERO) -> void:
 	await world._wait(0.25)
 
 
+## Abre la pausa, baja a la fila 2 ("Modo una mano"), la cambia con A y cierra con B.
+func _pause_row2() -> void:
+	_tap(KEY_ESCAPE)
+	await world._wait(0.4)
+	await _stick_tap(Vector2(0, -1))
+	await _stick_tap(Vector2(0, -1))
+	await _press("r_ax_button")
+	await world._wait(0.3)
+	await _press("r_by_button", 0.12)
+	await world._wait(0.5)
+	if world.ui_mode == "menu":
+		_tap(KEY_ESCAPE)
+		await world._wait(0.3)
+
+
 func _onehand_test(ok: Dictionary) -> void:
 	var w = world
 	await _pt_close_ui()
@@ -1887,12 +1994,14 @@ func _onehand_test(ok: Dictionary) -> void:
 		w.pickaxe.toggle()
 	await w._wait(0.5)
 	var res := {}
-	# se suelta el mando izquierdo: a los 3 s el juego pasa solo a una mano
+	# el mando izquierdo se duerme 4 s: NO debe cambiar solo a una mano (en el Quest saltaba de un modo a otro)
 	sim["l_off"] = true
-	await w._wait(1.5)
-	res["no_antes"] = not one_hand
-	await w._wait(2.2)
-	res["auto"] = one_hand and one_auto
+	await w._wait(4.0)
+	res["no_se_prende_solo"] = not one_hand
+	sim["l_off"] = false
+	# se prende desde la pausa: fila "Modo una mano"
+	await _pause_row2()
+	res["desde_pausa"] = one_hand
 	res["texto"] = w.ui.vt("Abre la mochila con TAB") == "Abre la mochila: mantén B y aprieta el gatillo"
 	# caminar con el stick derecho (sin girar)
 	var p0: Vector3 = player.global_position
@@ -1942,9 +2051,8 @@ func _onehand_test(ok: Dictionary) -> void:
 	await w._wait(0.4)
 	res["pausa"] = menu_ok and w.ui_mode == ""
 	await _tut_card_shot()
-	# vuelve el mando izquierdo: a los 3 s se vuelve a dos mandos y el GPS a la mano izquierda
-	sim["l_off"] = false
-	await w._wait(3.6)
+	# se apaga desde la pausa (B + grip abre la pausa en una mano): dos mandos y el GPS a la mano izquierda
+	await _pause_row2()
 	res["vuelve"] = not one_hand and (g == null or g.get_parent() == ctl_l)
 	var bad := []
 	for k in res:
@@ -2088,7 +2196,6 @@ func run_perf_test() -> void:
 		SHADOW_LIGHTS = 3
 		LIGHT_FADE = 30.0
 		use_vis_ranges = false
-		lights_scan_t = 0.0
 	print("VR PERF max_fps=%d fisica=%d Hz" % [Engine.max_fps, Engine.physics_ticks_per_second])
 	w._start_play()
 	await w._wait(1.5)
@@ -2157,6 +2264,7 @@ func run_menu_test() -> void:
 		ui_vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../renders/juego_vr_logo_panel.png")))
 	await sp.run()
 	ok["logo"] = panel.visible or true
+	var before_menu: Vector3 = player.global_position
 	w._start_menu()
 	await w._wait(3.0)
 	await w._shot("vr_menu")
@@ -2181,10 +2289,11 @@ func run_menu_test() -> void:
 	ok["vuelve_arriba"] = m.sel == 0
 	await _press("r_trigger_click")
 	var tt := 0.0
-	while w.mode == "menu" and tt < 12.0:
+	while w.mode != "play" and tt < 12.0:
 		await w._wait(0.25)
 		tt += 0.25
-	ok["bajar"] = w.mode == "intro" and not in_menu and player.is_physics_processing()
+	ok["bajar"] = w.mode == "play" and not in_menu and not frozen and player.is_physics_processing() 			and player.global_position.distance_to(before_menu) < 1.0      # vuelve a donde estaba (no al menu)
+	print("VR MENU al bajar: modo=%s menu=%s quieto=%s fisica=%s pos=%s inicio=%s" % [w.mode, in_menu, frozen, player.is_physics_processing(), player.global_position, w.level.base.corridor.START])
 	var bad := []
 	for k in ok:
 		if not ok[k]:
@@ -2209,6 +2318,91 @@ func run_look_test() -> void:
 		print("VR MIRAR %d: fondo=%.3f niebla=%.3f velo=%.2f pared=%.2f" % [k * 90, 0.0, w.env.fog_density, fade_mat.albedo_color.a, wall_k])
 		await w._shot("vr_mirar_%d" % (k * 90))
 	cam.rotation = Vector3.ZERO
+
+
+# ------------------------------------------------------------------ arranque real (-- --vr --vrarranque, SIN --autotest)
+## Como en el Quest: logo de BEMOL, menu, prologo y juego, con los botones de un jugador. Anota cada medio
+## segundo el estado y saca capturas; revisa que nunca se quede en negro, que el cuerpo vuelva al pasillo, que
+## el tutorial no aparezca de golpe ni se repita y que no cambie solo a una mano.
+func _boot_probe() -> void:
+	var w = world
+	var errs := []
+	var t0 := Time.get_ticks_msec()
+	var shots := {2.0: "logo", 11.0: "menu", 20.0: "prologo", 0.0: ""}
+	var cards := {}
+	var pressed_start := false
+	var skipped := false
+	var play_at := -1.0
+	var black_t := 0.0
+	var last_cur := ""
+	while true:
+		await get_tree().create_timer(0.25).timeout
+		var s := (Time.get_ticks_msec() - t0) / 1000.0
+		var fa: float = fade_mat.albedo_color.a if fade.visible else 0.0
+		if s > 1.0 and fa > 0.95 and w.mode != "fading":
+			black_t += 0.25
+			if black_t > 6.0:
+				errs.append("%.0f s: negro mas de 6 s (modo=%s)" % [s, w.mode])
+				black_t = -999.0
+		else:
+			black_t = maxf(black_t, 0.0) if black_t >= 0.0 else black_t
+			if fa <= 0.95 and black_t > 0.0:
+				black_t = 0.0
+		if w.mode == "intro" and frozen and int(s * 4) % 8 == 0:
+			var on_l := 0
+			for l in all_lights:
+				if is_instance_valid(l) and (l as Light3D).is_visible_in_tree() and (l as Light3D).distance_fade_begin > 1.0:
+					on_l += 1
+			var nl := []
+			for l in get_tree().root.find_children("*", "Light3D", true, false):
+				var lt := l as Light3D
+				nl.append([lt.global_position.distance_to(cam.global_position), "%s e=%.2f vis=%s fade=%.1f" % [lt.name, lt.light_energy, lt.is_visible_in_tree(), lt.distance_fade_begin]])
+			nl.sort_custom(func(x, y): return x[0] < y[0])
+			print("ARRANQUE luces cerca: ", nl.slice(0, 5), " total_vr=", all_lights.size())
+			print("ARRANQUE prologo: base=%s pasillo=%s luces_on=%d amb=%.3f niebla=%.3f velo=%.2f pared=%.2f fade_r=%.2f camara_actual=%s" % [w.level.base.visible, w.level.base.corridor.visible if w.level.base.get("corridor") != null else "?", on_l, w.env.ambient_light_energy, w.env.fog_density, fade_mat.albedo_color.a, wall_k, w.ui.fade_r.color.a, get_viewport().get_camera_3d().name])
+		if int(s * 4) % 4 == 0:
+			print("ARRANQUE %5.1f s modo=%s ui=%s menu=%s quieto=%s panel=%s negro=%.2f pos=%s tarjeta=%s cola=%d una_mano=%s" % [s, w.mode, w.ui_mode, in_menu, frozen, panel.visible, fa, player.global_position.snapped(Vector3.ONE * 0.1), tut.cur, tut.queue.size(), one_hand])
+		for k in shots.keys():
+			if k > 0.0 and s >= k and shots[k] != "":
+				await w._shot("vr_arranque_" + String(shots[k]))
+				shots[k] = ""
+		if tut.cur != "" and tut.cur != last_cur:
+			cards[tut.cur] = int(cards.get(tut.cur, 0)) + 1
+		last_cur = tut.cur
+		if w.mode == "menu" and s > 9.0 and not pressed_start and w.menu3d != null:
+			pressed_start = true
+			await _press("r_ax_button")             # "Bajar a la mina"
+		if w.mode == "intro" and s > 24.0 and not skipped:
+			skipped = true
+			await _press("r_ax_button")             # A salta el prologo
+		if w.mode == "play" and play_at < 0.0:
+			play_at = s
+			print("ARRANQUE juego desde %.1f s en %s" % [s, player.global_position])
+		if play_at > 0.0 and s - play_at > 2.0 and s - play_at < 2.3:
+			await w._shot("vr_arranque_juego")
+			if player.global_position.distance_to(w.level.base.corridor.START) > 3.0:
+				errs.append("el juego no empezo en el pasillo (%s)" % player.global_position)
+		if play_at > 0.0 and s - play_at > 2.0 and s - play_at < 3.5 and tut.cur != "":
+			errs.append("tarjeta del tutorial de golpe al empezar (%s)" % tut.cur)
+		if play_at > 0.0 and s - play_at > 6.0:
+			sim["l_off"] = true                  # el mando izquierdo se duerme: no debe cambiar a una mano
+		if play_at > 0.0 and s - play_at > 16.0:
+			break
+		if s > 120.0:
+			errs.append("no llego a jugar en 120 s (modo=%s)" % w.mode)
+			break
+	if one_hand:
+		errs.append("cambio solo a una mano")
+	for k in cards:
+		if int(cards[k]) > 1:
+			errs.append("tarjeta repetida %s x%d" % [k, cards[k]])
+	if player.global_position.y < -3.0:
+		errs.append("cayo al vacio (%s)" % player.global_position)
+	print("ARRANQUE tarjetas vistas: ", cards)
+	for e in errs:
+		print("  ", e)
+	print("ARRANQUE RESULTADO: %s (errores=%d)" % ["OK" if errs.is_empty() else "FALLA", errs.size()])
+	get_tree().quit()
 
 
 func _tut_shot(id: String) -> void:
@@ -2421,9 +2615,20 @@ func run_test() -> void:
 	await w._wait(0.8)
 	var run_v: float = player.real_hs
 	sim["l_stick"] = Vector2.ZERO
+	await w._wait(0.6)
+	var off_ok := not run_on
+	# como en el Quest: se hunde el stick al centro (sin empujarlo) y despues se camina -> tiene que correr
+	player.global_position = Vector3(10.3, 0.1, -12.0)
 	await w._wait(0.3)
-	ok["correr"] = run_v > walk_v * 1.3 and not run_on
-	print("VR correr con clic stick izq.: caminando %.2f m/s, corriendo %.2f m/s, se apaga al soltar=%s" % [walk_v, run_v, not run_on])
+	await _press("l_primary_click")
+	await w._wait(0.2)
+	sim["l_stick"] = Vector2(0, 1)
+	await w._wait(0.9)
+	var run_v2: float = player.real_hs
+	sim["l_stick"] = Vector2.ZERO
+	await w._wait(0.6)
+	ok["correr"] = run_v > walk_v * 1.3 and off_ok and run_v2 > walk_v * 1.3 and not run_on
+	print("VR correr con clic stick izq.: caminando %.2f m/s, corriendo %.2f m/s, se apaga al soltar=%s, clic al centro y despues caminar=%.2f m/s" % [walk_v, run_v, off_ok, run_v2])
 	# 10. picota en la mano derecha: B la saca, golpe con el brazo contra el muro
 	if w.pickaxe == null:
 		w.has_pick = true
@@ -2539,6 +2744,28 @@ func run_test() -> void:
 	var tut_bus := String(tut.snd.bus)
 	ok["audio"] = room_steps >= 1 and idle_steps == 0 and muted and unmuted and chase_bus == "Musica" and tut_bus == "SFX"
 	print("VR audio: pasos caminando en la pieza=%d quieto=%d mudo_sin_casco=%s vuelve=%s persecucion=%s tutorial=%s" % [room_steps, idle_steps, muted, unmuted, chase_bus, tut_bus])
+	# 15b. gatillo limpio: apuntando al techo no hace nada; con la mochila abierta no usa ni gasta objetos
+	await _pt_close_ui()
+	if w.pickaxe != null and w.pickaxe.out:
+		w.pickaxe.toggle()
+	aim_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(80.0)), Vector3(0.2, 1.1, -0.38))
+	await w._wait(0.4)
+	var inv0: Dictionary = w.inventory.duplicate()
+	var foc0: bool = player.focus != null
+	await _press("r_trigger_click")
+	await w._wait(0.3)
+	var nada: bool = w.ui_mode == "" and w.inventory == inv0
+	_tap(KEY_TAB)
+	await w._wait(0.9)
+	for i in 3:
+		await _press("r_trigger_click")
+	await w._wait(0.3)
+	var inv_ok: bool = w.ui_mode == "inv" and w.inventory == inv0
+	_tap(KEY_TAB)
+	await w._wait(0.4)
+	aim_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8.0)), Vector3(0.2, 1.1, -0.38))
+	ok["gatillo_limpio"] = not foc0 and nada and inv_ok
+	print("VR gatillo: sin nada apuntado no hace nada=%s, en la mochila no gasta objetos=%s (foco=%s)" % [nada, inv_ok, foc0])
 	# 16. modo una mano: sin mando izquierdo por 3 s se pasa solo; todo con el derecho y B como tecla de cambio
 	await _onehand_test(ok)
 	# 15. rocas: aguantan 4 golpes, al cuarto revientan en esquirlas que se disuelven sin dejar escombro

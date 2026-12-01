@@ -469,10 +469,10 @@ func _make_ui_vr() -> void:
 	# pantalla del GPS (la misma que en el PC)
 	svp = SubViewport.new()
 	svp.size = Vector2i(int(SCR.size.x * 2), int(SCR.size.y * 2))
-	svp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))
 	svp.disable_3d = true
 	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(svp)
+	svp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))     # ya en el arbol (antes daba error)
 	scr_c = Control.new()
 	scr_c.size = SCR.size
 	scr_c.draw.connect(_draw_screen)
@@ -506,11 +506,11 @@ func _make_ui_vr() -> void:
 	# cartel del titulo al fondo de la galeria
 	vr_title_vp = SubViewport.new()
 	vr_title_vp.size = Vector2i(1708, 960)
-	vr_title_vp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))
 	vr_title_vp.transparent_bg = true
 	vr_title_vp.disable_3d = true
 	vr_title_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vr_title_vp)
+	vr_title_vp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))
 	ui_c = Control.new()
 	ui_c.size = Vector2(854, 480)
 	ui_c.draw.connect(_draw_ui)
@@ -637,10 +637,10 @@ func _make_gps3d() -> void:
 	# pantalla del GPS: 48 x 58 mm -> 270 x 326 unidades de menu, dibujadas al doble de resolucion
 	svp = SubViewport.new()
 	svp.size = Vector2i(int(SCR.size.x * 2), int(SCR.size.y * 2))
-	svp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))
 	svp.disable_3d = true
 	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(svp)
+	svp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))     # ya en el arbol (antes daba error)
 	scr_c = Control.new()
 	scr_c.size = SCR.size
 	scr_c.draw.connect(_draw_screen)

@@ -982,15 +982,30 @@ func menu_done() -> void:
 	if menu3d != null:
 		menu3d.queue_free()
 		menu3d = null
+	if vr != null:
+		# (01-12 noche) con casco sin prologo (pedido): del menu se entra directo al pasillo, desde negro
+		_start_play()
+		ui.fade_r.color.a = 1.0
+		create_tween().tween_property(ui.fade_r, "color:a", 0.0, 2.0).set_trans(Tween.TRANS_SINE)
+		return
 	_start_intro()
 
 
 # ------------------------------------------------------------------ PROLOGO
 func _start_intro() -> void:
 	mode = "intro"
-	_env_for(true)
+	_env_for(vr == null)                 # en VR se ve el pasillo de acceso: su ambiente, no el de la mina
 	intro_cam.current = true
 	ui.intro_bg.visible = true
+	ui.intro_bg.color.a = 0.0 if vr != null else 0.55     # en VR el texto flota sin el velo negro
+	if vr != null:
+		# (01-12 noche) con casco el prologo no es texto sobre negro: uno ya esta parado en el pasillo de acceso
+		# (donde empieza el juego, con su luz), mira alrededor en 360 y el texto flota delante; el cuerpo queda
+		# quieto hasta que empieza el juego
+		if vr.frozen:
+			vr.freeze_at(vr.saved_pos, vr.saved_yaw)      # viene del menu: de vuelta al pasillo
+		else:
+			vr.freeze_at(player.global_position, player.yaw)
 	ui.intro_text.text = ""
 	# la cinematica tambien entra desde negro
 	ui.fade_r.color.a = 1.0
@@ -1024,8 +1039,9 @@ func _intro_process(d: float) -> void:
 			pos = res
 		else:
 			ahead = res
-	intro_cam.global_position = pos + Vector3(0, 1.75 + sin(intro_t * 0.8) * 0.05, 0)
-	if ahead.distance_to(pos) > 0.1:
+	if vr == null:
+		intro_cam.global_position = pos + Vector3(0, 1.75 + sin(intro_t * 0.8) * 0.05, 0)
+	if vr == null and ahead.distance_to(pos) > 0.1:
 		# mira hacia atras, a la frente que se aleja
 		intro_cam.look_at(pos - (ahead - pos) + Vector3(0, 1.5 + sin(intro_t * 0.3) * 0.1, 0))
 	# cada texto dura segun su largo (minimo 4,5 s) para que alcance a leerse con calma
@@ -1067,6 +1083,9 @@ func _end_intro() -> void:
 
 func _start_play() -> void:
 	mode = "play"
+	if vr != null:
+		vr.unfreeze()                  # vuelve al pasillo de acceso (donde estaba antes del menu y el prologo)
+
 	music.stop()
 	ui.intro_bg.visible = false
 	_env_for(false)
@@ -1945,14 +1964,30 @@ func _cage_flicker(cage, dur: float) -> void:
 		cage.light.light_energy = e0
 
 
+## (01-12 noche) Efectos de camara del PC (inclinarse al caer o morir, temblores, mirar hacia arriba): con
+## casco la camara es la cabeza real y escribirle encima la hacia tiritar contra el seguimiento del visor.
+## En VR esos efectos van a un nodo vacio.
+var _cam_dummy: Node3D
+
+
+func cam_fx() -> Node3D:
+	if vr == null:
+		return player.cam
+	if _cam_dummy == null:
+		_cam_dummy = Node3D.new()
+		_cam_dummy.name = "CamaraEfectosVR"
+		add_child(_cam_dummy)
+	return _cam_dummy
+
+
 func _process_ride() -> void:
 	## con la fisica del jugador apagada, la mirada se aplica aca
 	if riding:
 		player.rotation.y = player.yaw
-		player.cam.rotation.x = player.pitch
+		cam_fx().rotation.x = player.pitch
 		player.shake_amt = move_toward(player.shake_amt, 0.0, get_process_delta_time() * 1.6)
-		player.cam.h_offset = randf_range(-1.0, 1.0) * player.shake_amt * 0.03
-		player.cam.v_offset = randf_range(-1.0, 1.0) * player.shake_amt * 0.03
+		if vr == null: player.cam.h_offset = randf_range(-1.0, 1.0) * player.shake_amt * 0.03
+		if vr == null: player.cam.v_offset = randf_range(-1.0, 1.0) * player.shake_amt * 0.03
 
 
 func _descend_fade() -> void:
@@ -5204,15 +5239,15 @@ func _knockdown(dir: Vector3) -> void:
 	fall.y = level.floor_y(fall.x, fall.z) + 0.05
 	var tw := create_tween()
 	tw.tween_property(player, "global_position", fall, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(player.cam, "rotation:z", 0.55, 0.35)
-	tw.parallel().tween_property(player.cam, "position:y", 0.32, 0.35)
+	tw.parallel().tween_property(cam_fx(), "rotation:z", 0.55, 0.35)
+	tw.parallel().tween_property(cam_fx(), "position:y", 0.32, 0.35)
 	tw.tween_callback(func(): play("caida_impacto", -6.0, 1.1))
 	# (19-11) tirado en el piso miras al monstruo: se mira la mano con tu sangre, la lame y grita; te levantas
 	# cuando empieza a bailar (antes la camara quedaba tirada mirando a cualquier lado y no se veia nada)
 	create_tween().tween_method(_watch_monster, 0.0, 1.0, 3.6)
 	tw.tween_interval(2.4)
-	tw.tween_property(player.cam, "rotation:z", 0.0, 0.9).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(player.cam, "position:y", 1.62, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(cam_fx(), "rotation:z", 0.0, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(cam_fx(), "position:y", 1.62, 0.9).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func():
 		if not dead:
 			player.set_physics_process(true)
@@ -5230,7 +5265,7 @@ func _watch_monster(_v: float) -> void:
 	player.yaw = lerp_angle(player.yaw, ty, 0.07)
 	player.pitch = lerpf(player.pitch, tp, 0.07)
 	player.rotation.y = player.yaw
-	player.cam.rotation.x = player.pitch
+	cam_fx().rotation.x = player.pitch
 
 
 ## Sangre en la pantalla: salpicadura en los bordes que escurre y se va secando en ~10 s.
@@ -5265,8 +5300,8 @@ func _die(why := "BERILOZ TE ATRAPÓ") -> void:
 		toggle_map()
 	play("rugido_b", -2.0, 0.9)
 	var tw := create_tween()
-	tw.tween_property(player.cam, "rotation:z", 0.5, 0.8)
-	tw.parallel().tween_property(player.cam, "position:y", 0.35, 0.8)
+	tw.tween_property(cam_fx(), "rotation:z", 0.5, 0.8)
+	tw.parallel().tween_property(cam_fx(), "position:y", 0.35, 0.8)
 	tw.tween_property(ui.fade_r, "color:a", 1.0, 1.4)
 	tw.tween_callback(func():
 		death_l.text = ui.vt(why + "\n\n[E] Reintentar desde el fondo del pique")
@@ -5276,7 +5311,7 @@ func _die(why := "BERILOZ TE ATRAPÓ") -> void:
 func _retry() -> void:
 	if not dead:
 		return
-	player.cam.rotation.z = 0.0
+	cam_fx().rotation.z = 0.0
 	player.collision_layer = 2
 	player.set_physics_process(true)
 	if blast_stage == 2:
@@ -5285,8 +5320,8 @@ func _retry() -> void:
 	dead = false
 	if auto:
 		print("PRUEBA retry llamado")
-	player.cam.rotation.z = 0.0
-	player.cam.position.y = 1.62
+	cam_fx().rotation.z = 0.0
+	cam_fx().position.y = 1.62
 	_place_at_start()
 	hurt_r.color.a = 0.0
 	# el monstruo vuelve a una sala lejana: siempre hay unos segundos para orientarse
@@ -6200,7 +6235,7 @@ func _enter_box(f: Node) -> void:
 	player.yaw = hide_yaw
 	player.pitch = -0.1
 	player.rotation.y = player.yaw
-	player.cam.rotation.x = player.pitch
+	cam_fx().rotation.x = player.pitch
 	# la camara no dibuja el propio cajon mientras uno esta adentro: por la rendija y las grietas se ve afuera
 	# (antes se veia la pared interior de tablas); el marco lo pone box_view.gdshader
 	for mi in (f as Node).find_children("*", "MeshInstance3D", true, false):
@@ -6254,7 +6289,7 @@ func _process_hiding() -> void:
 	if hiding == null:
 		return
 	player.rotation.y = player.yaw
-	player.cam.rotation.x = player.pitch
+	cam_fx().rotation.x = player.pitch
 
 
 func _exit_box() -> void:
@@ -6333,7 +6368,7 @@ func box_grab(m: Node3D) -> void:
 		play("golpe", 2.0, 0.8)
 		player.look_dir(face - player.cam.global_position))
 	tw.tween_property(player, "global_position", player.global_position + Vector3(0, 1.1, 0) + (m.global_position - f.global_position).normalized() * 0.5, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(player.cam, "rotation:z", -0.6, 0.45)
+	tw.parallel().tween_property(cam_fx(), "rotation:z", -0.6, 0.45)
 	tw.tween_callback(func():
 		player.shake(1.2)
 		hurt_r.color.a = 0.9

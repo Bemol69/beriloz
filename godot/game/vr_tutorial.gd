@@ -62,11 +62,8 @@ func _st(id: String) -> Dictionary:
 func on_one_hand(on: bool) -> void:
 	if not on or not enabled:
 		return
-	for id in ["pausa", "lampara", "mochila", "correr", "girar", "caminar"]:
-		if done.has(id) and started:
-			done.erase(id)
-			_want(id)
-	done.erase("una_mano")
+	if done.has("una_mano") or queue.has("una_mano") or cur == "una_mano":
+		return                               # una sola vez: la tabla ya explica todo
 	queue.erase("una_mano")
 	if cur != "" and cur != "una_mano" and ok_t < 0.0:
 		queue.push_front(cur)               # la que estaba se retoma despues
@@ -78,6 +75,8 @@ var vr
 var world
 var player
 var enabled := true
+var play_wait := 0.0
+const START_DELAY := 4.0
 var vp: SubViewport
 var cv: Control
 var quad: MeshInstance3D
@@ -184,6 +183,7 @@ func _save() -> void:
 
 ## Vuelve a mostrar todo (pruebas, o si alguien quiere repasar).
 func reset() -> void:
+	play_wait = 0.0
 	done.clear()
 	queue.clear()
 	cur = ""
@@ -206,6 +206,9 @@ func _process(d: float) -> void:
 		return
 	var playing: bool = world.mode == "play" and not world.dead
 	if playing and not started:
+		play_wait += d                       # (01-12 noche) no de golpe: primero se ve el lugar unos segundos
+		if play_wait < START_DELAY:
+			return
 		started = true
 		for id in WELCOME:
 			_want(id)

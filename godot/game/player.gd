@@ -222,6 +222,8 @@ func shake(a: float) -> void:
 
 
 func look_dir(d: Vector3) -> void:
+	if vr != null:
+		return                    # con casco nunca se gira la vista por codigo (marea); uno mira solo
 	yaw = atan2(-d.x, -d.z)
 	pitch = atan2(d.y, Vector2(d.x, d.z).length())
 

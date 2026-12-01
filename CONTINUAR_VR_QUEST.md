@@ -154,6 +154,39 @@ picota, bolsillos con stick izq., textos con botones, sombras solo en 3 luces). 
   cartel al fondo (`menu_mina._make_ui_vr`). Stick elige, A/gatillo confirma, B vuelve; Ajustes → "Una mano".
   Prueba `--vrmenu`.
 
+## Errores reportados en el Quest real (01-12 noche) y arreglos
+
+Reporte: el menú no salía, pantalla negra al comenzar, "como 100 tutoriales", controles que se bugean, pantalla
+que tirita, no es 360.
+- **Vacío al empezar**: al salir del menú el cuerpo quedaba en la galería del menú (600,0,600), lejos del mapa →
+  negro y caída. Ahora `vr.freeze_at/unfreeze` guardan y devuelven la posición; el prólogo VR deja al jugador
+  quieto en el pasillo de acceso (con luz, 360) y el texto flota sin el velo negro (`intro_bg` transparente,
+  el texto cuelga de él). `_start_play` llama `vr.unfreeze()`.
+- **Tutoriales repetidos y botones que cambian**: el modo una mano se prendía/apagaba solo cuando el Quest perdía
+  el mando izquierdo (se duerme quieto) → re-encolaba 6 tarjetas cada vez y cambiaba los botones. Quitado: solo a
+  mano (Ajustes o pausa). La tarjeta "MODO UNA MANO" sale una vez. La bienvenida espera 4 s (`START_DELAY`).
+- **Tiriteo**: escenas que escribían en la cámara (caídas, muerte, jaula, cajón, temblor de base.gd) peleaban con
+  el seguimiento del visor → en VR van a `world.cam_fx()` (nodo vacío) y el temblor vibra los mandos.
+  `player.look_dir` no gira la vista en VR. La física se fija en 72 junto con el visor (antes podía quedar en
+  90/120). Se probó interpolación de física y se descartó (falla la picota y puede retrasar la cabeza).
+- `menu_mina`: `canvas_transform` de los SubViewport se pone después de `add_child` (daba error).
+- Prueba nueva del arranque real (sin `--autotest`): `-- --vr --vrarranque` (logo → menú → prólogo → juego, revisa
+  negro > 6 s, posición al empezar, tarjetas de golpe o repetidas, cambio solo a una mano).
+
+## Segunda ronda en el Quest (01-12 noche): controles estilo Metro Awakening, sin prólogo, más fps
+
+- **Correr**: clic al stick de caminar (`_sprint_click`). Antes se apagaba en el mismo cuadro si el stick estaba
+  al centro al hundirlo. Ahora queda listo 1,5 s esperando que uno camine; corriendo se apaga al soltar el stick
+  0,35 s o con otro clic; correr endereza al agachado con el stick.
+- **Gatillo derecho**: en el juego libre solo usa lo apuntado/tocado (o golpe de picota); sin nada, no hace nada.
+  En la mochila el gatillo no usa objetos (A usa). Quitados: gatillo/grip/clic izquierdos en la mochila
+  (bolsillos solo con stick izq.) y el clic del stick derecho (sacaba la picota sin querer).
+- **Sin prólogo en VR**: del menú directo al pasillo con fundido (`world.menu_done`).
+- **Fps**: `MAX_LIGHTS` 4, `SHADOW_LIGHTS` 0 (solo la lámpara del casco), distancias 7/12/22 m (`VR_NEAR`),
+  `RENDER_SCALE` 0,8, panel de avisos 1366x768. Ya no se recorre toda la escena cada 4 s: un recorrido al
+  empezar y después `node_added` (`_register`, `_process_pending`).
+- Pruebas: `--vr` 23/23 (nuevo "gatillo_limpio" y correr con clic al centro).
+
 ## Pendiente / lo que falta
 
 1. **Probarlo en el Quest 3**: orientación del guante (rotación −60° de la pose grip, como XR Tools), altura del

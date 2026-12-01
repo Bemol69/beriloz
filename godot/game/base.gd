@@ -2232,8 +2232,12 @@ func _events(d: float) -> void:
 	if shake > 0.0:
 		shake = maxf(0.0, shake - d)
 		var amp := minf(shake, 1.2) * 0.014          # fuerte al principio y se apaga en el ultimo segundo
-		w.player.cam.h_offset = randf_range(-1, 1) * amp
-		w.player.cam.v_offset = randf_range(-1, 1) * amp
+		if w.vr == null:                             # con casco el temblor se siente en el sonido y la vibracion
+			w.player.cam.h_offset = randf_range(-1, 1) * amp
+			w.player.cam.v_offset = randf_range(-1, 1) * amp
+		elif fmod(shake, 0.25) < d:
+			w.vr._buzz(w.vr.ctl_l, minf(shake, 1.0) * 0.4, 0.08)
+			w.vr._buzz(w.vr.ctl_r, minf(shake, 1.0) * 0.4, 0.08)
 	# escaneo de TOPO-3
 	scan_t -= d
 	if scan_light != null:

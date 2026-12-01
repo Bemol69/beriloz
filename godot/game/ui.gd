@@ -354,7 +354,7 @@ func setup(w) -> void:
 	var skip := _canvas("Saltar", func():
 		var c: Control = intro_bg.get_node("Saltar")
 		var x := W - 120.0
-		x += _key(c, Vector2(x, H - 30), "ESPACIO", 0.7) + 6
+		x += _key(c, Vector2(x, H - 30), "A" if vr else "ESPACIO", 0.7) + 6
 		_txt(c, f_cond, Vector2(x, H - 18), "SALTAR", 11, Color(1, 1, 1, 0.55)))
 	remove_child(skip)
 	intro_bg.add_child(skip)
