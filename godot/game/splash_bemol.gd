@@ -253,6 +253,10 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	# en el casco el logo flota en la oscuridad (el fondo ya es negro): sin el rectangulo detras
+	var p := get_parent()
+	if p != null and p.get("vr") == true:
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), BG)
 
 

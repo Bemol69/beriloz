@@ -306,10 +306,7 @@ func _ready() -> void:
 		var sp = load("res://game/splash_bemol.gd").new()
 		ui.add_child(sp)
 		await sp.run()
-		if vr != null:
-			menu_done()          # en VR no hay tablero con mouse: de la presentacion se pasa al prologo
-		else:
-			_start_menu()
+		_start_menu()            # (01-12 noche) tambien en VR: el menu se juega dentro de la galeria
 
 
 # ------------------------------------------------------------------ AUDIO
@@ -980,6 +977,8 @@ func _start_menu() -> void:
 
 
 func menu_done() -> void:
+	if vr != null:
+		vr.exit_menu()
 	if menu3d != null:
 		menu3d.queue_free()
 		menu3d = null

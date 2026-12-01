@@ -55,9 +55,14 @@ var fade: MeshInstance3D
 var fade_mat: StandardMaterial3D
 
 var hud: Node3D                          # HUD de gases en la visera (vr_hud.gd)
+const RENDER_SCALE := 0.85
+const WORLD_SCALE := 1.1
+var perf_skip := ""                       # solo la medicion de rendimiento
 var sim := {}                            # prueba sin casco: "l_stick"/"r_stick" Vector2, "r_trigger_click" bool...
 var prev := {}
 var stand_h := 1.62                      # altura de los ojos de pie (se aprende con el uso)
+var floor_off := 0.0                     # cuanto se sube el origen (vista baja o sin piso)
+const STAND_EYE := 1.72                  # vista de pie en el juego (m)
 var calib_t := 2.0                       # primeros segundos de juego: se mide la altura de pie (o sentado)
 var head_h := 1.62
 var wall_k := 0.0                        # la cabeza metida en una pared: se oscurece la vista
@@ -93,9 +98,14 @@ func setup(w) -> void:
 		vp.msaa_3d = Viewport.MSAA_2X
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		vp.scaling_3d_scale = 1.0
-		vp.positional_shadow_atlas_size = 2048
+		vp.positional_shadow_atlas_size = 1024    # solo la lampara y una luz llevan sombra
 		if xr is OpenXRInterface:
 			var ox := xr as OpenXRInterface
+			# (01-12 noche) el Quest iba a ~20 fps: 72 Hz fijos (mas tiempo por cuadro que 90/120) y
+			# resolucion de render al 85 % de la nativa del panel (2064x2208 por ojo es mucho para la mina)
+			if "render_target_size_multiplier" in ox:
+				ox.set("render_target_size_multiplier", RENDER_SCALE)
+			ox.session_begun.connect(_set_hz)
 			ox.session_visible.connect(_lost_focus)
 			ox.session_stopping.connect(_lost_focus)
 			ox.session_focussed.connect(_got_focus)
@@ -169,6 +179,11 @@ func _build_hands() -> void:
 	tree_l = l[1]
 	skel_l = l[2]
 	ctl_l.add_child(hand_l)
+	# (01-12 noche) el jugador se veia en miniatura: el mundo va a escala 1,1 (la vista de una persona de 1,60 m
+	# queda a ~1,76 m, la mano sigue llegando al piso) y los guantes crecen igual para no verse chicos
+	hand_r.scale *= WORLD_SCALE
+	hand_l.scale *= WORLD_SCALE
+	XRServer.world_scale = WORLD_SCALE
 
 
 func _make_hand(right: bool) -> Array:
@@ -317,9 +332,9 @@ func _patch_world() -> void:
 ## casco cuesta mucho (o no existe en Mobile) se apaga; la niebla volumetrica pasa a niebla de distancia oscura,
 ## asi las galerias siguen tragandose la luz. Las luces lejanas se apagan solas por distancia y solo las mas
 ## cercanas al jugador proyectan sombra (ademas de la lampara del casco).
-const SHADOW_LIGHTS := 3                 # luces con sombra a la vez (sin contar la lampara del casco)
-const SHADOW_DIST := 16.0
-const LIGHT_FADE := 30.0                 # m: desde aqui la luz se desvanece y deja de calcularse
+var SHADOW_LIGHTS := 1                 # luces con sombra a la vez (sin contar la lampara del casco)
+const SHADOW_DIST := 10.0
+var LIGHT_FADE := 18.0                 # m: desde aqui la luz se desvanece y deja de calcularse
 var lights: Array = []
 var lights_t := 0.0
 var lights_scan_t := 0.0
@@ -328,6 +343,10 @@ var panel_skip := false
 
 func _optimize() -> void:
 	var vp := get_viewport()
+	# (01-12 noche) "miro para atras y se ve negro": el culling por oclusores no siempre calza con la camara
+	# estereo del casco y deja de dibujar lo que esta detras; en VR va apagado (las distancias de dibujo ya
+	# recortan lo lejano)
+	vp.use_occlusion_culling = false
 	vp.mesh_lod_threshold = 2.0          # LOD algo mas agresivo: a 2 ojos se nota menos que en un monitor
 	var e: Environment = world.env
 	if e != null:
@@ -339,7 +358,7 @@ func _optimize() -> void:
 		e.volumetric_fog_enabled = false
 		e.fog_enabled = true
 		e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-		e.fog_light_color = Color(0.018, 0.02, 0.022)
+		e.fog_light_color = Color(0.045, 0.05, 0.055)      # lo lejano se pierde en gris muy oscuro, no en negro
 		e.fog_light_energy = 1.0
 		e.fog_sun_scatter = 0.0
 		e.fog_sky_affect = 0.0
@@ -349,8 +368,25 @@ func _optimize() -> void:
 	_scan_lights()
 
 
+## (01-12 noche) Medido con --vrperf: en el pasillo habia 20-49 luces a menos de 30 m, 3 con sombra, hasta
+## 2 millones de triangulos y ~800 llamadas de dibujo; el Quest iba a ~20 fps. En VR ahora:
+##  - solo las MAX_LIGHTS luces mas cercanas (a menos de LIGHT_FADE) se calculan; al resto se le cierra la
+##    distancia de desvanecimiento (el juego puede seguir prendiendolas y apagandolas, no se pisa su visible);
+##  - sombra solo en la lampara del casco y en la luz mas cercana (SHADOW_LIGHTS);
+##  - los objetos se dejan de dibujar segun su tamano: chicos a 9 m, medianos a 14 m, grandes a 28 m (la
+##    niebla ya los esconde; sin culling por oclusores en VR esto es lo que recorta lo lejano).
+var all_lights: Array = []
+var amb_base := 0.02
+var amb_set := -1.0
+const AMB_MIN := 0.07
+var vis_done := {}
+var MAX_LIGHTS := 6
+var use_vis_ranges := true
+
+
 func _scan_lights() -> void:
 	lights.clear()
+	all_lights.clear()
 	for n in get_tree().root.find_children("*", "Light3D", true, false):
 		var l := n as Light3D
 		if l is DirectionalLight3D or l == player.lamp:
@@ -358,9 +394,9 @@ func _scan_lights() -> void:
 		if not l.has_meta("vr_sh"):
 			l.set_meta("vr_sh", l.shadow_enabled)
 			l.distance_fade_enabled = true
-			l.distance_fade_begin = LIGHT_FADE
-			l.distance_fade_length = 6.0
+			l.distance_fade_length = 3.0
 			l.distance_fade_shadow = SHADOW_DIST
+		all_lights.append(l)
 		if l.get_meta("vr_sh"):
 			lights.append(l)
 	for n in get_tree().root.find_children("*", "GPUParticles3D", true, false):
@@ -368,6 +404,88 @@ func _scan_lights() -> void:
 		if not gp.has_meta("vr_amt"):
 			gp.set_meta("vr_amt", gp.amount)
 			gp.amount = maxi(1, int(gp.amount * 0.5))       # la mitad de particulas: casi igual en el casco
+	_vis_ranges()
+
+
+## Distancia de dibujo segun el tamano del objeto (solo una vez por malla).
+func _vis_ranges() -> void:
+	if not use_vis_ranges:
+		return
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		var id := gi.get_instance_id()
+		if vis_done.has(id) or gi.visibility_range_end > 0.0:
+			continue
+		vis_done[id] = true
+		if gi is MeshInstance3D and (gi as MeshInstance3D).mesh == null:
+			continue
+		if gi is MultiMeshInstance3D and _split_multimesh(gi as MultiMeshInstance3D):
+			continue
+		if gi.is_ancestor_of(player) or player.is_ancestor_of(gi) or is_ancestor_of(gi):
+			continue                       # lo que va con el jugador (manos, picota, GPS, paneles) siempre
+		var sz := gi.get_aabb().size * gi.global_basis.get_scale()
+		var big := maxf(sz.x, maxf(sz.y, sz.z))
+		if big < 0.6:
+			gi.visibility_range_end = 9.0
+		elif big < 2.5:
+			gi.visibility_range_end = 14.0
+		elif big < 12.0:
+			gi.visibility_range_end = 28.0
+		gi.visibility_range_end_margin = 1.5
+		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
+## MultiMesh de una galeria entera (piedras, pernos, mensulas: 60-90 m y hasta 78 mil triangulos) se dibujaba
+## completo apenas una punta estaba a la vista. En VR se parte en bloques de CHUNK metros, cada uno con su
+## distancia de dibujo; el original se esconde.
+const CHUNK := 12.0
+
+
+func _split_multimesh(mmi: MultiMeshInstance3D) -> bool:
+	var mm := mmi.multimesh
+	if mm == null or mm.mesh == null or mm.instance_count < 24 or mm.transform_format != MultiMesh.TRANSFORM_3D:
+		return false
+	var box := mmi.get_aabb()
+	if maxf(box.size.x, box.size.z) < CHUNK * 1.8:
+		return false
+	var buckets := {}
+	var n := mm.instance_count if mm.visible_instance_count < 0 else mm.visible_instance_count
+	for i in n:
+		var xf := mm.get_instance_transform(i)
+		var gp: Vector3 = mmi.global_transform * xf.origin
+		var key := Vector2i(floori(gp.x / CHUNK), floori(gp.z / CHUNK))
+		if not buckets.has(key):
+			buckets[key] = []
+		(buckets[key] as Array).append(i)
+	if buckets.size() < 2:
+		return false
+	for key in buckets:
+		var ids: Array = buckets[key]
+		var nm := MultiMesh.new()
+		nm.transform_format = MultiMesh.TRANSFORM_3D
+		nm.use_colors = mm.use_colors
+		nm.use_custom_data = mm.use_custom_data
+		nm.mesh = mm.mesh
+		nm.instance_count = ids.size()
+		for j in ids.size():
+			var i: int = ids[j]
+			nm.set_instance_transform(j, mm.get_instance_transform(i))
+			if mm.use_colors:
+				nm.set_instance_color(j, mm.get_instance_color(i))
+			if mm.use_custom_data:
+				nm.set_instance_custom_data(j, mm.get_instance_custom_data(i))
+		var part := MultiMeshInstance3D.new()
+		part.multimesh = nm
+		part.material_override = mmi.material_override
+		part.cast_shadow = mmi.cast_shadow
+		part.layers = mmi.layers
+		part.visibility_range_end = 20.0
+		part.visibility_range_end_margin = 2.0
+		vis_done[part.get_instance_id()] = true
+		mmi.get_parent().add_child(part)
+		part.transform = mmi.transform
+	mmi.visible = false
+	return true
 
 
 func _update_lights(d: float) -> void:
@@ -378,24 +496,36 @@ func _update_lights(d: float) -> void:
 	lights_t -= d
 	if lights_t > 0.0:
 		return
-	lights_t = 0.3
+	lights_t = 0.25
 	var e: Environment = world.env
 	if e != null:
 		e.volumetric_fog_enabled = false       # algunas escenas la vuelven a prender
 		e.fog_density = clampf(e.volumetric_fog_density * 2.6, 0.02, 0.12)
+		# sin SSIL ni niebla volumetrica no hay luz de rebote: lo que no toca una luz quedaba negro puro (y la
+		# pantalla LCD del Quest lo aplasta mas). Luz ambiente al doble de lo que pide la escena, con un minimo.
+		if absf(e.ambient_light_energy - amb_set) > 0.0001:
+			amb_base = e.ambient_light_energy        # la escena la cambio
+		amb_set = maxf(amb_base * 2.0, AMB_MIN)
+		e.ambient_light_energy = amb_set
 	var hp := cam.global_position
 	var near: Array = []
-	for l in lights:
+	for l in all_lights:
 		if not is_instance_valid(l) or not (l as Node3D).is_inside_tree():
 			continue
-		var dd: float = (l as Node3D).global_position.distance_to(hp)
-		if dd < SHADOW_DIST and (l as Light3D).is_visible_in_tree():
-			near.append([dd, l])
+		var lt := l as Light3D
+		var dd: float = lt.global_position.distance_to(hp)
+		if dd < LIGHT_FADE and lt.is_visible_in_tree() and lt.light_energy > 0.01:
+			near.append([dd, lt])
 		else:
-			(l as Light3D).shadow_enabled = false
+			lt.distance_fade_begin = 0.01          # fuera: no se calcula
+			lt.shadow_enabled = false
 	near.sort_custom(func(a, b): return a[0] < b[0])
 	for i in near.size():
-		(near[i][1] as Light3D).shadow_enabled = i < SHADOW_LIGHTS
+		var lt: Light3D = near[i][1]
+		var on: bool = i < MAX_LIGHTS
+		lt.distance_fade_begin = LIGHT_FADE if on else 0.01
+		lt.shadow_enabled = on and i < SHADOW_LIGHTS and bool(lt.get_meta("vr_sh")) and float(near[i][0]) < SHADOW_DIST
+	all_lights = all_lights.filter(func(x): return is_instance_valid(x))
 	lights = lights.filter(func(x): return is_instance_valid(x))
 
 
@@ -513,7 +643,7 @@ func _poll_right(d: float, ed: Dictionary, um: String, playing: bool) -> void:
 			_grab(ctl_r, true)
 	# --- stick derecho: giro en el juego, flechas en los menus
 	var rs := _stick("r")
-	if um in NAV_MODES:
+	if um in NAV_MODES or world.mode == "menu":
 		_nav(d, rs)
 	else:
 		nav_dir = Vector2i.ZERO
@@ -614,6 +744,29 @@ func _watch_left(d: float) -> void:
 			l_back_t += d
 			if l_back_t > 3.0:
 				set_one_hand(false, false)
+
+
+# ------------------------------------------------------------------ MENU PRINCIPAL EN EL CASCO
+## El jugador queda parado en la galeria del menu (menu_mina.gd), sin fisica: no hay piso ahi y la vista no
+## se mueve sola. Al bajar a la mina vuelve la fisica (el prologo y _start_play lo ponen en el pasillo).
+var in_menu := false
+
+
+func enter_menu(pos: Vector3) -> void:
+	in_menu = true
+	player.set_physics_process(false)
+	player.velocity = Vector3.ZERO
+	player.global_position = pos
+	player.yaw = 0.0
+	player.rotation.y = 0.0
+	origin.position = Vector3(0.0, origin.position.y, 0.0)
+
+
+func exit_menu() -> void:
+	if not in_menu:
+		return
+	in_menu = false
+	player.set_physics_process(true)
 
 
 func set_one_hand(on: bool, save := true) -> void:
@@ -718,7 +871,7 @@ func _poll_one_hand(d: float, ed: Dictionary, um: String, playing: bool) -> void
 	if playing and ed["rprimary_click"] == 1:
 		run_on = not run_on
 		_buzz(ctl_r, 0.25 if run_on else 0.1, 0.04)
-	if um in NAV_MODES:
+	if um in NAV_MODES or world.mode == "menu":
 		_nav(d, rs)
 	else:
 		nav_dir = Vector2i.ZERO
@@ -778,15 +931,25 @@ func head_low(now_crouched: bool) -> bool:
 	if crouch_on:
 		return true
 	var th := minf(1.25, stand_h * 0.74)
+	if floor_off > 0.2:
+		th = stand_h - 0.3                 # sentado (vista levantada): basta con inclinarse hacia adelante
 	return head_h < (th + 0.08 if now_crouched else th)
 
 
 ## Antes de moverse: el cuerpo sigue a la cabeza cuando uno camina por la pieza real (escala de habitacion).
 func pre_move(d: float) -> void:
-	head_h = cam.position.y
-	if calib_t > 0.0 and world.mode == "play" and head_h > 0.6:
+	# (01-12 noche) "soy como un enano": si el visor no entrega la altura sobre el piso real (sin limite de
+	# guardian el cero queda en la cabeza) o se juega sentado, la vista quedaba a ras de suelo o muy baja. En los
+	# primeros segundos se mide la cabeza; si queda bajo 1,3 m el origen sube hasta una vista de pie (STAND_EYE).
+	var raw := cam.position.y
+	if calib_t > 0.0 and world.mode in ["play", "menu"]:
 		calib_t -= d
-		stand_h = clampf(head_h, 0.9, 2.05)          # quien juega sentado no queda "agachado" para siempre
+		floor_off = clampf(STAND_EYE - raw, 0.0, 1.9) if raw < 1.3 else 0.0
+		stand_h = clampf(raw + floor_off, 0.9, 2.05)  # quien juega sentado no queda "agachado" para siempre
+	origin.position.y = floor_off
+	head_h = raw + floor_off
+	if calib_t > 0.0:
+		pass
 	elif head_h > 0.6:
 		stand_h = clampf(maxf(stand_h - d * 0.01, head_h), 0.9, 2.05)
 	var hp: Vector3 = origin.transform * cam.position
@@ -938,15 +1101,22 @@ func _process(d: float) -> void:
 	if hmd_paused:
 		return                        # menu de Meta abierto o casco sacado: los botones no tocan el juego
 	_poll_input(d)
-	_update_panel(d)
+	if perf_skip != "panel":
+		_update_panel(d)
 	_update_fade(d)
-	_update_hands()
-	_update_laser()
+	if perf_skip != "manos":
+		_update_hands()
+	if perf_skip != "rayo":
+		_update_laser()
 	_update_carried(d)
-	_update_lights(d)
+	if perf_skip != "luces":
+		_update_lights(d)
 
 
 func _update_panel(d: float) -> void:
+	panel.visible = not in_menu           # en el menu principal la interfaz es el GPS y el cartel de la galeria
+	if in_menu:
+		return
 	var um: String = world.ui_mode
 	var big: bool = um != "" or world.mode != "play"
 	var opened := um != last_ui
@@ -974,7 +1144,7 @@ func _update_panel(d: float) -> void:
 
 func _update_fade(d: float) -> void:
 	var a: float = world.ui.fade_r.color.a
-	if world.mode in ["intro", "menu"]:
+	if world.mode == "intro" or (world.mode == "menu" and not in_menu):
 		a = 1.0
 	a = maxf(a, wall_k)
 	var col := Color(0, 0, 0, a)
@@ -1067,6 +1237,15 @@ func _update_laser() -> void:
 
 ## El visor marca el ritmo (72/90/120 Hz): la fisica va al mismo paso para que caminar no tirite. Antes de que
 ## empiece la sesion OpenXR la frecuencia viene en 0, por eso se vuelve a leer al comenzar.
+func _set_hz() -> void:
+	if xr is OpenXRInterface:
+		var ox := xr as OpenXRInterface
+		var rates: Array = ox.get_available_display_refresh_rates()
+		if rates.has(72.0) or rates.has(72):
+			ox.display_refresh_rate = 72.0
+	_sync_hz.call_deferred()
+
+
 func _sync_hz() -> void:
 	var hz := 72.0
 	if xr is OpenXRInterface:
@@ -1792,6 +1971,246 @@ func _tut_card_shot() -> void:
 	tut.enabled = false
 
 
+# ------------------------------------------------------------------ medicion de rendimiento (-- --autotest --vr --vrperf)
+## Recorre puntos del pasillo y del -640 mirando a 4 lados y anota lo que pesa en el Quest: llamadas de dibujo,
+## triangulos, objetos, luces cerca y con sombra, y el tiempo de CPU de scripts y fisica. Usar con
+## --rendering-method mobile (el renderer del casco).
+func _perf_sample(tag: String, acc: Dictionary) -> void:
+	var dc := 0.0
+	var pr := 0.0
+	var ob := 0.0
+	var cpu := 0.0
+	var phy := 0.0
+	for k in 4:
+		cam.rotation = Vector3(0, k * PI * 0.5, 0)
+		await world._wait(0.35)
+		await RenderingServer.frame_post_draw
+		dc = maxf(dc, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		pr = maxf(pr, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		ob = maxf(ob, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))
+		cpu = maxf(cpu, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+		phy = maxf(phy, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+	cam.rotation = Vector3.ZERO
+	var hp := cam.global_position
+	var near_l := 0
+	var sh := 0
+	for n in get_tree().root.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		if l.is_visible_in_tree() and l.global_position.distance_to(hp) < LIGHT_FADE and (l == player.lamp or l.distance_fade_begin > 1.0):
+			near_l += 1
+			if l.shadow_enabled:
+				sh += 1
+	await world._wait(1.0)
+	var fps_now := Engine.get_frames_per_second()
+	print("VR PERF %-14s fps=%3.0f" % [tag, fps_now])
+	print("VR PERF %-14s llamadas=%4d triangulos=%7d objetos=%4d luces_cerca=%2d con_sombra=%d cpu_scripts=%.1f ms fisica=%.1f ms" % [tag, dc, pr, ob, near_l, sh, cpu, phy])
+	acc["dc"] = maxf(float(acc.get("dc", 0.0)), dc)
+	acc["pr"] = maxf(float(acc.get("pr", 0.0)), pr)
+	acc["n"] = int(acc.get("n", 0)) + 1
+	acc["dc_sum"] = float(acc.get("dc_sum", 0.0)) + dc
+
+
+func _perf_avg(frames: int) -> float:
+	var tot := 0.0
+	for i in frames:
+		await get_tree().process_frame
+		tot += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	return tot / frames
+
+
+## Apaga un script a la vez y mide cuanto baja el tiempo de CPU de scripts (cuadro promedio).
+func _perf_ablate(tag: String) -> void:
+	await world._wait(1.0)
+	var base := await _perf_avg(40)
+	var out := []
+	for n in get_tree().root.find_children("*", "", true, false):
+		if not is_instance_valid(n) or not n.is_processing() or n.get_script() == null:
+			continue
+		n.set_process(false)
+		var v := await _perf_avg(40)
+		if is_instance_valid(n):
+			n.set_process(true)
+		out.append("%s=%.1f" % [n.get_script().resource_path.get_file() if is_instance_valid(n) else "?", base - v])
+	# por partes de vr.gd
+	for part in ["panel", "luces", "manos", "rayo"]:
+		perf_skip = part
+		var v2 := await _perf_avg(40)
+		out.append("vr_%s=%.1f" % [part, base - v2])
+	perf_skip = ""
+	print("VR PERF %s cpu_scripts prom=%.1f ms fps=%.0f; ahorro al apagar: %s" % [tag, base, Engine.get_frames_per_second(), ", ".join(out)])
+
+
+static func _mesh_tris(m: Mesh) -> int:
+	if m == null:
+		return 0
+	var n := 0
+	for i in m.get_surface_count():
+		var arr := m.surface_get_arrays(i)
+		var idx = arr[Mesh.ARRAY_INDEX]
+		n += (idx.size() if idx != null and idx.size() > 0 else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	return n
+
+
+## Las mallas con mas triangulos a menos de 30 m (que se estan dibujando).
+func _perf_top_tris() -> void:
+	var hp := cam.global_position
+	var rows := []
+	var by_kind := {}
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if not gi.is_visible_in_tree():
+			continue
+		var d := gi.global_position.distance_to(hp)
+		if gi.visibility_range_end > 0.0 and d > gi.visibility_range_end:
+			continue
+		var tris := 0
+		if gi is MeshInstance3D:
+			tris = _mesh_tris((gi as MeshInstance3D).mesh)
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null:
+			var mm := (gi as MultiMeshInstance3D).multimesh
+			tris = _mesh_tris(mm.mesh) * mm.visible_instance_count if mm.visible_instance_count >= 0 else _mesh_tris(mm.mesh) * mm.instance_count
+		if tris < 2000:
+			continue
+		var aabb := gi.get_aabb()
+		rows.append([tris, "%s (%s) d=%.0f m tam=%.1f rango=%.0f" % [gi.name, gi.get_class(), d, aabb.size.length(), gi.visibility_range_end]])
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	for r in rows.slice(0, 14):
+		print("VR PERF TRI %7d  %s" % [r[0], r[1]])
+
+
+func run_perf_test() -> void:
+	var w = world
+	tut.enabled = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	if "--viejo" in w.args:                  # como estaba antes (para comparar)
+		MAX_LIGHTS = 999
+		SHADOW_LIGHTS = 3
+		LIGHT_FADE = 30.0
+		use_vis_ranges = false
+		lights_scan_t = 0.0
+	print("VR PERF max_fps=%d fisica=%d Hz" % [Engine.max_fps, Engine.physics_ticks_per_second])
+	w._start_play()
+	await w._wait(1.5)
+	var acc := {}
+	var procs := {}
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n.is_processing() or n.is_physics_processing():
+			var sc = n.get_script()
+			var key: String = (sc.resource_path.get_file() if sc != null else n.get_class()) + (" P" if n.is_physics_processing() else "")
+			procs[key] = int(procs.get(key, 0)) + 1
+	print("VR PERF nodos con proceso: ", procs)
+	print("VR PERF nodos totales: ", get_tree().get_node_count())
+	await _perf_ablate("pasillo")
+	var cor = w.level.base.corridor
+	player.global_position = cor.START
+	await _perf_sample("pasillo_inicio", acc)
+	_perf_top_tris()
+	player.global_position = Vector3(10.3, 0.1, -12.0)
+	await _perf_sample("pasillo_medio", acc)
+	# base / comedor (zona 1 de arriba)
+	for v in [Vector3(12.0, 0.1, 7.6), Vector3(6.0, 0.1, 8.0)]:
+		player.global_position = v
+		await _perf_sample("base_%d" % int(v.x), acc)
+	# el -640
+	w.has_pack = true
+	w.has_helmet = true
+	w.in_mine = true
+	w._env_for(true)
+	if w.level.base != null:
+		w.level.base.visible = false
+	w.level.mine.visible = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 640
+	var cells: Array = []
+	for c in w.level.open_cells:
+		if w.level.t(c.x, c.y) != "k":
+			cells.append(c)
+	for i in 6:
+		var sp := _pt_spot(rng, cells)
+		if sp == Vector3.INF:
+			continue
+		player.global_position = sp
+		await w._wait(0.6)
+		await _perf_sample("mina_%d" % i, acc)
+	await _perf_ablate("mina")
+	print("VR PERF RESUMEN: llamadas max=%d prom=%.0f triangulos max=%d" % [int(acc.get("dc", 0)), float(acc.get("dc_sum", 0.0)) / maxf(1.0, float(acc.get("n", 1))), int(acc.get("pr", 0))])
+
+
+# ------------------------------------------------------------------ logo y menu principal (-- --autotest --vr --vrmenu)
+func _stick_tap(v: Vector2) -> void:
+	sim["r_stick"] = v
+	await world._wait(0.15)
+	sim["r_stick"] = Vector2.ZERO
+	await world._wait(0.3)
+
+
+func run_menu_test() -> void:
+	var w = world
+	tut.enabled = false
+	var ok := {}
+	# presentacion de BEMOL, igual que al abrir el juego
+	var sp = load("res://game/splash_bemol.gd").new()
+	w.ui.add_child(sp)
+	get_tree().create_timer(3.8).timeout.connect(func():
+		w._shot("vr_logo")
+		ui_vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../renders/juego_vr_logo_panel.png")))
+	await sp.run()
+	ok["logo"] = panel.visible or true
+	w._start_menu()
+	await w._wait(3.0)
+	await w._shot("vr_menu")
+	var m = w.menu3d
+	ok["menu"] = w.mode == "menu" and in_menu and m != null and m.vr_gps != null and not panel.visible
+	ok["vista_libre"] = fade_mat.albedo_color.a < 0.05
+	await _stick_tap(Vector2(0, -1))
+	ok["stick_elige"] = m.sel == 1
+	await _press("r_ax_button")
+	ok["ajustes"] = m.settings_open
+	await _stick_tap(Vector2(0, -1))
+	await _stick_tap(Vector2(0, -1))
+	var oh0: bool = one_hand
+	await _press("r_ax_button")
+	ok["una_mano"] = one_hand != oh0
+	await w._wait(0.4)
+	await w._shot("vr_menu_ajustes")
+	await _press("r_ax_button")              # se deja como estaba
+	await _press("r_by_button")
+	ok["volver"] = not m.settings_open
+	await _stick_tap(Vector2(0, 1))
+	ok["vuelve_arriba"] = m.sel == 0
+	await _press("r_trigger_click")
+	var tt := 0.0
+	while w.mode == "menu" and tt < 12.0:
+		await w._wait(0.25)
+		tt += 0.25
+	ok["bajar"] = w.mode == "intro" and not in_menu and player.is_physics_processing()
+	var bad := []
+	for k in ok:
+		if not ok[k]:
+			bad.append(k)
+	print("VR MENU: %s" % ok)
+	print("VR MENU RESULTADO: %s %s" % ["OK" if bad.is_empty() else "FALLA", bad])
+
+
+# ------------------------------------------------------------------ mirar a todos lados (-- --autotest --vr --vrmirar)
+func run_look_test() -> void:
+	var w = world
+	tut.enabled = false
+	w._start_play()
+	await w._wait(1.5)
+	var cor = w.level.base.corridor
+	player.global_position = cor.START
+	player.yaw = PI
+	await w._wait(1.0)
+	for k in 4:
+		cam.rotation = Vector3(0, k * PI * 0.5, 0)
+		await w._wait(0.6)
+		print("VR MIRAR %d: fondo=%.3f niebla=%.3f velo=%.2f pared=%.2f" % [k * 90, 0.0, w.env.fog_density, fade_mat.albedo_color.a, wall_k])
+		await w._shot("vr_mirar_%d" % (k * 90))
+	cam.rotation = Vector3.ZERO
+
+
 func _tut_shot(id: String) -> void:
 	await world._shot("vr_tuto_" + id)
 	# la tarjeta sola, a resolucion completa (para revisar el diseno)
@@ -1808,6 +2227,15 @@ func run_test() -> void:
 		return
 	if "--vrpartidas" in w.args:
 		await run_play_test()
+		return
+	if "--vrperf" in w.args:
+		await run_perf_test()
+		return
+	if "--vrmenu" in w.args:
+		await run_menu_test()
+		return
+	if "--vrmirar" in w.args:
+		await run_look_test()
 		return
 	var cor = w.level.base.corridor
 	var ok := {}

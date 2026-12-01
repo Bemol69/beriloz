@@ -45,6 +45,7 @@ common/physics_ticks_per_second=60
 openxr/enabled=false
 openxr/enabled.android=true
 openxr/startup_alert=false
+openxr/reference_space=2
 openxr/foveation_level=3
 openxr/foveation_dynamic=true
 shaders/enabled=true

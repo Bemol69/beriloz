@@ -51,7 +51,11 @@ func build(w) -> void:
 	w.env.volumetric_fog_density = 0.05
 	w.env.volumetric_fog_albedo = Color(0.7, 0.72, 0.74)
 	w.env.ambient_light_energy = 0.012
-	_make_ui()
+	if w.vr != null:
+		vr_mode = true
+		_make_ui_vr()
+	else:
+		_make_ui()
 
 
 # ------------------------------------------------------------------ GALERIA
@@ -314,7 +318,9 @@ func _process(d: float) -> void:
 	if ui_c != null:
 		ui_c.queue_redraw()
 	# camara que avanza despacio, con respiracion de mano
-	if not busy:
+	if vr_mode:
+		_vr_pose(d)                      # en el casco la vista no avanza sola (marea)
+	elif not busy:
 		cam_z = maxf(cam_z - d * 0.06, -9.0)
 	cam.position = Vector3(0.15 + sin(t * 0.21) * 0.05, 1.55 + sin(t * 0.37) * 0.015, cam_z)
 	cam.rotation.z = sin(t * 0.17) * 0.006
@@ -366,13 +372,13 @@ func key(k: int) -> void:
 			elif set_sel == 1:
 				world.vol_sfx = clampf(snappedf(world.vol_sfx + step, 0.1), 0.0, 1.0)
 			elif set_sel == 2:
-				world.fullscreen = not world.fullscreen
+				_toggle_row2()
 			world._apply_settings()
 		elif k in [KEY_E, KEY_ENTER, KEY_SPACE, KEY_ESCAPE]:
 			if set_sel == 3 or k == KEY_ESCAPE:
 				settings_open = false
 			elif set_sel == 2:
-				world.fullscreen = not world.fullscreen
+				_toggle_row2()
 				world._apply_settings()
 		world.play("inv_move", -14.0)
 		return
@@ -384,6 +390,14 @@ func key(k: int) -> void:
 		world.play("menu_select", -8.0)
 	elif k in [KEY_E, KEY_ENTER, KEY_SPACE]:
 		_activate()
+
+
+## Fila 2 de Ajustes: pantalla completa en el PC, modo una mano en el casco.
+func _toggle_row2() -> void:
+	if vr_mode:
+		world.vr.set_one_hand(not world.vr.one_hand)
+	else:
+		world.fullscreen = not world.fullscreen
 
 
 func pointer(pos: Vector2, click: bool) -> void:
@@ -433,6 +447,143 @@ func _activate() -> void:
 			var tw2 := create_tween()
 			tw2.tween_interval(0.4)
 			tw2.tween_callback(func(): world.get_tree().quit())
+
+
+# ------------------------------------------------------------------ MENU EN EL CASCO (Meta Quest 3)
+## (01-12 noche) En VR no hay capas 2D sobre la pantalla: el jugador queda parado dentro de la galeria del menu
+## (sin mover la vista por codigo), el GPS del menu aparece de verdad frente a uno, grande para leerlo, con las
+## opciones en su pantalla, y el titulo BERILOZ es un cartel en el fondo del tunel. Stick: elegir, A o gatillo:
+## confirmar, B: volver. En Ajustes, "Pantalla completa" es "Una mano" (modo de un solo mando).
+var vr_mode := false
+var vr_gps: Node3D
+var vr_title: MeshInstance3D
+var vr_title_vp: SubViewport
+var vr_dir := Vector3.ZERO
+var vr_low := 0.0                        # el GPS baja al confirmar
+const VR_GPS_SCALE := 2.1
+const VR_GPS_DIST := 0.42
+
+
+func _make_ui_vr() -> void:
+	_gps_map = load("res://textures/ui/gps_mapa.png")
+	# pantalla del GPS (la misma que en el PC)
+	svp = SubViewport.new()
+	svp.size = Vector2i(int(SCR.size.x * 2), int(SCR.size.y * 2))
+	svp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))
+	svp.disable_3d = true
+	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(svp)
+	scr_c = Control.new()
+	scr_c.size = SCR.size
+	scr_c.draw.connect(_draw_screen)
+	svp.add_child(scr_c)
+	# el aparato de verdad, en el mundo
+	vr_gps = Node3D.new()
+	vr_gps.top_level = true
+	add_child(vr_gps)
+	gmodel = P.spawn("gps_mano", vr_gps, Vector3.ZERO)
+	var lcd := StandardMaterial3D.new()
+	lcd.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lcd.albedo_texture = svp.get_texture()
+	lcd.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for mi: MeshInstance3D in GpsHand._meshes(gmodel):
+		for si in mi.mesh.get_surface_count():
+			var sm2 := mi.mesh.surface_get_material(si)
+			if sm2 != null and sm2.resource_name == "M_gps_lcd":
+				mi.set_surface_override_material(si, lcd)
+	g_glow = OmniLight3D.new()
+	g_glow.light_color = Color(0.7, 0.86, 1.0)
+	g_glow.light_energy = 0.25
+	g_glow.omni_range = 0.6
+	vr_gps.add_child(g_glow)
+	g_glow.position = Vector3(0, 0.03, 0.08)
+	g_rim = OmniLight3D.new()
+	g_rim.light_color = Color(1.0, 0.2, 0.12)
+	g_rim.light_energy = 0.5
+	g_rim.omni_range = 1.2
+	vr_gps.add_child(g_rim)
+	g_rim.position = Vector3(-0.25, 0.05, -0.2)
+	# cartel del titulo al fondo de la galeria
+	vr_title_vp = SubViewport.new()
+	vr_title_vp.size = Vector2i(1708, 960)
+	vr_title_vp.canvas_transform = Transform2D.IDENTITY.scaled(Vector2(2, 2))
+	vr_title_vp.transparent_bg = true
+	vr_title_vp.disable_3d = true
+	vr_title_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vr_title_vp)
+	ui_c = Control.new()
+	ui_c.size = Vector2(854, 480)
+	ui_c.draw.connect(_draw_ui)
+	vr_title_vp.add_child(ui_c)
+	vr_title = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(4.4, 4.4 * 480.0 / 854.0)
+	vr_title.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = vr_title_vp.get_texture()
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	vr_title.material_override = m
+	vr_title.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(vr_title)
+	vr_title.position = Vector3(0.15, 1.42, cam_z - 5.0)    # el texto queda a la altura de los ojos, bajo las vigas
+	world.vr.enter_menu(global_position + Vector3(0.15, 0.0, cam_z))
+
+
+func _vr_pose(d: float) -> void:
+	if vr_gps == null:
+		return
+	var h: Transform3D = world.vr.cam.global_transform
+	var f := -h.basis.z
+	f.y = 0.0
+	if f.length() < 0.05:
+		f = Vector3.FORWARD
+	f = f.normalized()
+	# sigue la mirada con calma (si uno se da vuelta, el GPS vuelve al frente)
+	if vr_dir == Vector3.ZERO:
+		vr_dir = f
+	elif vr_dir.angle_to(f) > 0.45:
+		vr_dir = vr_dir.slerp(f, 1.0 - exp(-d * 2.5)).normalized()
+	var up := 1.0 - pow(1.0 - clampf((t - 0.3) / 1.4, 0.0, 1.0), 3.0)
+	if confirm_t >= 0.0:
+		vr_low = clampf(confirm_t / 1.2, 0.0, 1.0)
+	var pos: Vector3 = h.origin + vr_dir * VR_GPS_DIST + Vector3(0, -0.33 - (1.0 - up) * 0.25 - vr_low * vr_low * 0.4, 0)
+	pos.y += sin(t * 0.8) * 0.004
+	var look := Basis.looking_at(pos - h.origin, Vector3.UP)
+	vr_gps.global_transform = Transform3D(look * Basis(Vector3.RIGHT, 0.15), pos)
+	vr_gps.scale = Vector3.ONE * VR_GPS_SCALE
+	g_rim.light_energy = 0.3 + 0.4 * (0.5 + 0.5 * sin(t * 0.8))
+	g_glow.light_energy = 0.25 * (1.0 - vr_low)
+
+
+## Titulo y ayudas del cartel (VR): centrado, con los botones del mando.
+func _draw_ui_vr() -> void:
+	var u = world.ui
+	var c := ui_c
+	var fade := clampf(t / 2.5, 0.0, 1.0) * (1.0 - clampf(confirm_t * 0.6, 0.0, 1.0) if confirm_t >= 0.0 else 1.0)
+	scr_c.queue_redraw()
+	var flick := 1.0
+	var ph := fmod(t, 7.3)
+	if ph > 6.6 and ph < 6.66:
+		flick = 0.35
+	var tw: float = u._tw(u.f_sten, "BERILOZ", 96)
+	var x := 427.0 - tw * 0.5
+	u._txt(c, u.f_sten, Vector2(x + 3, 213), "BERILOZ", 96, Color(0, 0, 0, 0.5 * fade), HORIZONTAL_ALIGNMENT_LEFT, -1, 6)
+	u._txt(c, u.f_sten, Vector2(x, 210), "BERILOZ", 96, Color(0.87, 0.90, 0.90, 0.95 * fade * flick), HORIZONTAL_ALIGNMENT_LEFT, -1, 6)
+	c.draw_rect(Rect2(427 - 40, 226, 80, 3), Color(0.75, 0.12, 0.1, 0.9 * fade))
+	var sub := "MINA SANTA BÁRBARA  ·  NIVEL -640"
+	u._txt(c, u.f_cond, Vector2(427 - u._tw(u.f_cond, sub, 15) * 0.5, 254), sub, 15, Color(0.80, 0.82, 0.82, 0.75 * fade), HORIZONTAL_ALIGNMENT_LEFT, -1, 3)
+	var pairs := [["STICK", "Elegir"], ["A / GATILLO", "Confirmar"], ["B", "Volver"]]
+	var total := 0.0
+	for pair in pairs:
+		total += u._tw(u.f_cond, pair[0], 12) + 18 + u._tw(u.f_body, pair[1], 12) + 22
+	var hx := 427.0 - total * 0.5
+	for pair in pairs:
+		hx += u._keycap(c, Vector2(hx, 286), pair[0], 0.85 * fade) + 6
+		u._txt(c, u.f_body, Vector2(hx, 297), pair[1], 12, Color(1, 1, 1, 0.65 * fade), HORIZONTAL_ALIGNMENT_LEFT, -1, 2)
+		hx += u._tw(u.f_body, pair[1], 12) + 22
+	u._txt(c, u.f_cond, Vector2(427 - 40, 330), "BEMOL · 2026", 11, Color(1, 1, 1, 0.3 * fade))
 
 
 # ------------------------------------------------------------------ INTERFAZ
@@ -604,6 +755,9 @@ func _screen_point(pos: Vector2) -> Vector2:
 
 func _draw_ui() -> void:
 	## titulo, firma y ayuda (el GPS 3D va debajo, en su propia capa)
+	if vr_mode:
+		_draw_ui_vr()
+		return
 	var u = world.ui
 	var c := ui_c
 	var W := 854.0
@@ -669,7 +823,7 @@ func _draw_screen() -> void:
 		u._txt(c, u.f_body, Vector2(sr.position.x + 14, sr.end.y - 12), OPT_HINTS[sel] if confirm_t < 0.0 else "Bajando…", 10, Color(amber, 0.7 * fade), HORIZONTAL_ALIGNMENT_LEFT, sr.size.x - 28)
 	else:
 		u._txt(c, u.f_cond, sr.position + Vector2(14, 40), "AJUSTES", 13, Color(amber, 0.6 * fade), HORIZONTAL_ALIGNMENT_LEFT, -1, 3)
-		var rows := ["Música", "Sonidos", "Pantalla completa", "Volver"]
+		var rows := ["Música", "Sonidos", "Una mano" if vr_mode else "Pantalla completa", "Volver"]
 		for i in rows.size():
 			var r := _set_rect(i)
 			var on := i == set_sel
@@ -688,7 +842,8 @@ func _draw_screen() -> void:
 						c.draw_rect(Rect2(bar.position.x + k * 8.2, bar.position.y - 3, 6.5, 11), Color(amber, (0.95 if on else 0.6) * fade))
 				u._txt(c, u.f_mono, Vector2(bar.end.x + 8, r.position.y + 23), "%d" % roundi(v * 100.0), 11, col)
 			elif i == 2:
-				u._txt(c, u.f_cond, Vector2(r.position.x + 120, r.position.y + 22), "SÍ" if world.fullscreen else "NO", 15, col)
+				var on2: bool = world.vr.one_hand if vr_mode else world.fullscreen
+				u._txt(c, u.f_cond, Vector2(r.position.x + 120, r.position.y + 22), "SÍ" if on2 else "NO", 15, col)
 	# lineas de barrido, reflejo del vidrio y vineta de la LCD
 	var y := sr.position.y
 	while y < sr.end.y:

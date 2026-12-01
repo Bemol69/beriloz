@@ -132,6 +132,28 @@ picota, bolsillos con stick izq., textos con botones, sombras solo en 3 luces). 
   "MODO UNA MANO" con la tabla de combinaciones) cambian solos. Código: `vr._poll_one_hand`, `gps_hand.set_vr_side`.
 - Pruebas: caso "una_mano" en `--vr` (22/22); partidas `--vrpartidas --unamano semilla=N`.
 
+## Rendimiento, altura, logo y menú (01-12 noche, el Quest iba a ~20 fps)
+
+- Medición: `--rendering-method mobile ... -- --autotest --vr --vrperf` (agrega `--viejo` para la config anterior).
+  Antes en el inicio del pasillo: 784 llamadas, 2,0 M triángulos, 19 luces, 3 sombras (los pases de sombra eran
+  lo más caro). Ahora: ~250 llamadas, ~0,85 M triángulos, máx. 6 luces (`MAX_LIGHTS`), sombra solo en la lámpara
+  y la luz más cercana (`SHADOW_LIGHTS` 1, a < 10 m), luces a 18 m, objetos con distancia de dibujo por tamaño
+  (`_vis_ranges`: <0,6 m → 9 m, <2,5 m → 18 m, <12 m → 40 m), atlas de sombras 1024, 72 Hz fijos (`_set_hz`) y
+  `render_target_size_multiplier` 0,85. Los scripts no pesan (medido apagando uno a uno).
+- Altura ("soy como un enano"): `openxr/reference_space=2` (piso local) en project.godot; en los primeros 2 s
+  (juego o menú) si la cabeza queda bajo 1,3 m (sin piso o sentado) el origen sube hasta `STAND_EYE` 1,72 m
+  (`floor_off`); sentado basta inclinarse 30 cm para agacharse. Además `XRServer.world_scale = 1.1`
+  (`WORLD_SCALE`), guantes escalados igual.
+- "Miro atrás y se ve negro": en VR `use_occlusion_culling = false`; luz ambiente al doble de la escena con
+  mínimo 0,07 (`AMB_MIN`) y niebla gris muy oscura en vez de negra. Para compensar: distancias de dibujo 9/14/28 m
+  y los MultiMesh de galería (60-90 m, hasta 78 mil triángulos) se parten en bloques de 12 m con rango 20 m
+  (`_split_multimesh`). Resultado `--vrperf`: máx. ~340 llamadas y ~1 M triángulos en el pasillo, 0,2-0,65 M
+  en la mina. Captura de las 4 direcciones: `--vrmirar`.
+- Logo de BEMOL y menú principal también en VR: el logo flota sin fondo; en el menú el jugador queda en la
+  galería (`vr.enter_menu/exit_menu`, sin física), el GPS del menú es un objeto 3D frente a uno y el título un
+  cartel al fondo (`menu_mina._make_ui_vr`). Stick elige, A/gatillo confirma, B vuelve; Ajustes → "Una mano".
+  Prueba `--vrmenu`.
+
 ## Pendiente / lo que falta
 
 1. **Probarlo en el Quest 3**: orientación del guante (rotación −60° de la pose grip, como XR Tools), altura del
