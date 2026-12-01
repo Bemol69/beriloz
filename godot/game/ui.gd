@@ -368,7 +368,7 @@ func setup(w) -> void:
 
 # ------------------------------------------------------------------ API USADA POR world.gd
 func toast(text: String, secs := 3.5) -> void:
-	toast_text = text
+	toast_text = vt(text)
 	toast_t = secs
 	toast_len = secs
 
@@ -385,7 +385,7 @@ func dialog(who: String, text: String, pitch: float) -> void:
 	dlg_who = who
 	var r = world.dlg_robot
 	dlg_col = r.paint if r != null else AMBER
-	dlg_text.text = text
+	dlg_text.text = vt(text)
 	dlg_text.visible_characters = 0
 	dlg_shown = 0.0
 	dlg_last = 0
@@ -508,10 +508,46 @@ func vr_key(k: String) -> String:
 		"Clic":
 			return "GATILLO"
 		"Q":
-			return "CLIC STICK DER."
+			return "B"
 		"M":
 			return "GATILLO IZQ."
 	return k
+
+
+## (01-12) Textos de tutorial, avisos, notas y pantallas: en el Quest se nombran los botones del mando.
+## Se traducen al dibujar (las voces grabadas siguen usando el texto original como clave).
+const VR_TXT := [
+	["Mantén [Clic derecho] para acercar el GPS.  [M] guardarlo.", "El GPS va en tu mano izquierda: acércalo a la cara para leerlo.  [GATILLO IZQ.] guardarlo."],
+	["[A/D] SECCIÓN   [W/S] ELEGIR   [E] ABRIR   [ESC] SALIR", "[STICK DER.] SECCIÓN Y ELEGIR   [A] ABRIR   [B] SALIR"],
+	["Picota moderna: [Q] sacarla o guardarla · [Clic] golpear.", "Picota moderna: [B] sacarla o guardarla · golpea moviendo el brazo de verdad."],
+	["[Q] sacarla o guardarla, [Clic] golpear.", "[B] sacarla o guardarla; se golpea moviendo el brazo."],
+	["Pica la roca con [Clic].", "Golpea la roca con la picota, moviendo el brazo."],
+	["En la mochila (TAB) combina la carcasa y la celda con C", "En la mochila (botón Y) combina la carcasa y la celda con X"],
+	["Abre la mochila con TAB", "Abre la mochila con el botón Y"],
+	["Ábrala con TAB", "Ábrala con el botón Y"],
+	["Cierra la mochila (TAB)", "Cierra la mochila (botón Y)"],
+	["Pasa agachado (CTRL)", "Pasa agachado: agáchate de verdad (o stick der. hacia abajo)"],
+	["Enciende la lámpara del casco con F", "Enciende la lámpara del casco con el botón X"],
+	["[ESPACIO] salir", "[B] salir"],
+	["[W] bajar", "[STICK IZQ.] bajar"],
+	["[E] ", "[A] "],
+	["(TAB)", "(botón Y)"],
+	["con TAB", "con el botón Y"],
+	["[TAB]", "[Y]"],
+	["[ESC]", "[B]"],
+	["[Q]", "[B]"],
+	["[M]", "[GATILLO IZQ.]"],
+	["[F]", "[X]"],
+]
+
+
+func vt(s: String) -> String:
+	if not vr or s == "":
+		return s
+	for pr in VR_TXT:
+		if s.find(pr[0]) >= 0:
+			s = s.replace(pr[0], pr[1])
+	return s
 
 
 func _draw_prompt(c: CanvasItem, s: String) -> void:
@@ -537,7 +573,7 @@ func _draw_objective(c: CanvasItem) -> void:
 	## (23-11) Objetivo con terminacion profesional: emblema (rombo con brujula y reticula) que pulsa al cambiar,
 	## franja oscura que se desvanece hacia la derecha, rotulo "NUEVO OBJETIVO" unos segundos, el texto se
 	## escribe letra a letra y un barrido de luz lo recorre una vez.
-	var s := obj_l.text
+	var s := vt(obj_l.text)
 	if s != obj_prev:
 		obj_prev = s
 		obj_t = 0.0
@@ -950,7 +986,10 @@ func _draw_pack() -> void:
 	# leyenda de teclas abajo, sobria
 	var lx := 22.0
 	var ly := H - 26.0
-	for pair in [["WASD", "Mover"], ["E", "Usar"], ["C", "Combinar"], ["1 2 3", "Bolsillo"], ["TAB", "Cerrar"]]:
+	var legend := [["WASD", "Mover"], ["E", "Usar"], ["C", "Combinar"], ["1 2 3", "Bolsillo"], ["TAB", "Cerrar"]]
+	if vr:
+		legend = [["STICK DER.", "Elegir"], ["A", "Usar"], ["X", "Combinar"], ["STICK IZQ.", "Bolsillo"], ["Y", "Cerrar"]]
+	for pair in legend:
 		lx += _keycap(c, Vector2(lx, ly), pair[0], k) + 6
 		_txt(c, f_body, Vector2(lx, ly + 11), pair[1], 11, Color(INK, 0.7 * k))
 		lx += _tw(f_body, pair[1], 11) + 16
@@ -1026,7 +1065,7 @@ func _draw_card(c: CanvasItem) -> void:
 	var n: int = int(world.inventory.get(id, 1))
 	if n > 1:
 		_txt(c, f_cond, Vector2(body.end.x - 60, y0), "x%d" % n, 17, Color(INK, 0.7 * k), HORIZONTAL_ALIGNMENT_RIGHT, 40)
-	c.draw_multiline_string(f_body, Vector2(x0, y0 + 42), String(it["d"]), HORIZONTAL_ALIGNMENT_LEFT, body.size.x - 40, 12, 5, Color(INK, 0.78 * k))
+	c.draw_multiline_string(f_body, Vector2(x0, y0 + 42), vt(String(it["d"])), HORIZONTAL_ALIGNMENT_LEFT, body.size.x - 40, 12, 5, Color(INK, 0.78 * k))
 	if kind in ["food", "drink"] and world.in_mine:
 		# (23-11) cuanto sube: la barra actual y, encendidos, los tramos que suma esta racion
 		var food := kind == "food"
@@ -1059,6 +1098,8 @@ func _draw_card(c: CanvasItem) -> void:
 		act = ("Combinar con " + String(world.ITEMS[world.inv_mark]["n"]).to_lower()) if world.inv_mark != id else "Soltar la marca"
 	var ay := body.end.y - 34
 	c.draw_line(Vector2(x0, ay - 10), Vector2(body.end.x - 20, ay - 10), Color(1, 1, 1, 0.08 * k), 1.0)
+	if vr:
+		keyl = "X" if keyl == "C" else "A"
 	var kx := x0
 	kx += _keycap(c, Vector2(kx, ay), keyl, k) + 8
 	_txt(c, f_body, Vector2(kx, ay + 11), act, 12, Color(INK, 0.9 * k), HORIZONTAL_ALIGNMENT_LEFT, body.end.x - 20 - kx)
@@ -1222,7 +1263,7 @@ func _draw_term() -> void:
 "):
 			_txt(c, f_mono, Vector2(x, y), ln, 12, Color(ph, 0.9))
 			y += 18
-		_txt(c, f_mono, Vector2(x, r.end.y - 16), "[E] VOLVER A LA LISTA", 11, dim)
+		_txt(c, f_mono, Vector2(x, r.end.y - 16), vt("[E] VOLVER A LA LISTA"), 11, dim)
 	else:
 		var docs: Array = world.term_docs()
 		if docs.is_empty():
@@ -1233,7 +1274,7 @@ func _draw_term() -> void:
 				c.draw_rect(Rect2(x - 6, y - 13, r.size.x - 28, 20), Color(ph, 0.16))
 			_txt(c, f_mono, Vector2(x, y + 2), ("> " if on2 else "  ") + String(world.TERM_DOCS[docs[k]][1]), 13, ph if on2 else dim)
 			y += 24
-		_txt(c, f_mono, Vector2(x, r.end.y - 16), "[A/D] SECCIÓN   [W/S] ELEGIR   [E] ABRIR   [ESC] SALIR", 11, dim)
+		_txt(c, f_mono, Vector2(x, r.end.y - 16), vt("[A/D] SECCIÓN   [W/S] ELEGIR   [E] ABRIR   [ESC] SALIR"), 11, dim)
 	if fmod(t, 1.0) < 0.5:
 		c.draw_rect(Rect2(r.end.x - 34, r.end.y - 26, 9, 14), Color(ph, 0.8))
 	# lineas de barrido del fosforo

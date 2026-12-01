@@ -20,13 +20,30 @@ con el Quest 3.
 | `tools/exportar_quest.ps1` | exporta el APK (instala la plantilla de build de Android si falta) |
 | `.gitignore` | ignora `godot/android/` (plantilla de build, ~200 MB) |
 
-## Controles (están documentados también al inicio de `vr.gd`)
+## Controles (actualizados 01-12 tarde; también al inicio de `vr.gd`)
 
-- **Izquierdo**: stick = caminar · clic stick (mantener) = correr · X = lámpara · **Y = abrir y cerrar la mochila** · Menú = pausa · gatillo = GPS
-- **Derecho**: **grip = agarrar** lo que está al alcance del guante (mochila, casco, objetos de muebles); si no hay nada cerca, lo que apunta el rayo · gatillo = usar lo que apunta el rayo (puertas, panel, robots; mantener = "Mantén E") · A = aceptar · B = volver/cerrar · stick = giro de 30° (en menús, mochila y panel de clave: moverse) · clic stick = picota
-- **Agacharse**: de verdad; agachado si los ojos bajan del ~74 % de la altura de pie (se aprende sola), con margen para no parpadear.
-- En la mochila: X combina; gatillo izq., grip izq. y clic stick izq. = bolsillos 1, 2, 3.
-- Cuerpo sigue a la cabeza (caminar en la pieza real); si la cabeza se mete en una pared, la vista se va a negro.
+- **Izquierdo**: stick = caminar · **clic stick = correr** (alterna; se apaga al soltar el stick) · X = lámpara ·
+  **Y = abrir y cerrar la mochila** · Menú = pausa · **gatillo = sacar/guardar el GPS** (queda en la mano izquierda,
+  pantalla hacia la cara: se lee acercando la mano)
+- **Derecho**: **grip = agarrar** (mochila, casco, objetos de muebles; si no hay nada cerca, lo que apunta el rayo) ·
+  gatillo = usar lo que apunta el rayo (mantener = "Mantén E") · A = aceptar · **B = sacar/guardar la picota**
+  (en menús: volver) · stick = giro de 30° · **stick abajo = agacharse/pararse** · clic stick = picota también
+- **Picota**: va en la mano derecha y **golpea con el movimiento real del brazo** (punta a más de 1,7 m/s que cruza
+  roca o muro = golpe, con vibración). Con el gatillo y nada enfocado da un golpe corto de muñeca (jugar sentado).
+- Picota y GPS se pueden llevar a la vez (una en cada mano).
+- **Agacharse**: de verdad (altura del casco) o con el stick derecho hacia abajo.
+- **Mochila**: stick der. elige · A usa · X combina · stick izq. a los lados cambia de bolsillo · Y cierra.
+- Tutoriales, avisos, objetivos, fichas de objetos, terminal, escondite y pantallas de muerte dicen los botones del
+  mando (`ui.vt()`, tabla `VR_TXT` en `ui.gd`; las voces grabadas siguen usando el texto original como clave).
+
+## Rendimiento en el Quest (`vr.gd`, `_optimize` y `_update_lights`)
+
+- Apagados en VR: SSIL, SSR, SSAO, SDFGI, glow, niebla volumétrica (pasa a niebla exponencial oscura que sigue la
+  densidad que pida cada zona), autoexposición.
+- Solo las 3 luces más cercanas (a menos de 16 m) proyectan sombra, más la lámpara del casco; las luces se
+  desvanecen y dejan de calcularse a 30 m. Partículas GPU a la mitad. LOD de mallas más agresivo.
+- El panel de la interfaz se redibuja cada 2 cuadros cuando solo hay avisos (cada cuadro con menús abiertos).
+- `project.godot`: en móvil sombras sin suavizado, sin limitador de rugosidad y anisotrópico x2.
 
 ## Prueba sin casco
 
@@ -34,9 +51,11 @@ con el Quest 3.
 godot --path godot --windowed --resolution 1280x720 res://game/game.tscn -- --autotest --vr
 ```
 
-Último resultado: `VR RESULTADO: OK (11/11)` (rig, caminar 1,9 m/s, giro 30°, cuerpo sigue cabeza, rayo+gatillo abre panel,
+Último resultado: `VR RESULTADO: OK (18/18)` (también con `--rendering-method mobile`). Antes: 11/11 (rig, caminar 1,9 m/s, giro 30°, cuerpo sigue cabeza, rayo+gatillo abre panel,
 clave 2071 con stick+A, grip toma la mochila, Y abre/cierra, grip toma el casco, X lámpara, bajo el andamio:
-de pie se queda en z=-17,64, agachado pasa a z=-13,48 y se para de nuevo). Capturas: `renders/juego_vr_*.png`.
+de pie se queda en z=-17,64, agachado pasa a z=-13,48 y se para de nuevo; nuevos el 01-12 tarde: stick der. abajo
+agacha, correr 1,9 → 4,6 m/s, picota en la mano der. pega en el muro con el brazo, GPS en la mano izq. junto con la
+picota, bolsillos con stick izq., textos con botones, sombras solo en 3 luces). Capturas: `renders/juego_vr_*.png`.
 
 ## APK
 
@@ -68,16 +87,15 @@ de pie se queda en z=-17,64, agachado pasa a z=-13,48 y se para de nuevo). Captu
 1. **Probarlo en el Quest 3**: orientación del guante (rotación −60° de la pose grip, como XR Tools), altura del
    panel, rendimiento (renderer Mobile: sin niebla volumétrica, SSIL, SSR ni SSAO; muchas luces con sombra).
    Si va lento: bajar `positional_shadow_atlas_size`, quitar sombras de luces lejanas, `scaling_3d_scale` 0.8.
-2. Las ayudas de la **mochila, notas y terminal** aún muestran teclas (WASD, TAB, C, 1-2-3); solo el panel de
-   clave y los avisos `[E]` muestran botones del mando.
+2. ~~Ayudas con teclas~~: hecho (01-12 tarde). Revisar en el casco que no quede ninguna tecla suelta en la zona 2.
 3. El **prólogo** se ve como texto flotante sobre negro (no la cámara cinemática). El **tablero del menú
    principal** se salta en VR (no hay ajustes de volumen fuera de la pausa).
-4. **Picota y GPS** (`pickaxe.gd`, `gps_hand.gd`) se cuelgan de la cámara (`setup(w, cam: Camera3D)`): en VR
-   quedan pegados a la vista y la picota apunta con la cabeza. Para hacerlo bien: colgarlos de `vr.hand_r` /
-   `vr.ctl_l` y que el rayo de picar salga del mando.
+4. ~~Picota y GPS en la vista~~: hecho (01-12 tarde), van en los mandos. **Verificar en el Quest la orientación**:
+   en `pickaxe.gd`/`gps_hand.gd` `VR_BASIS` supone pose grip con -Z saliendo por el puño y +Y hacia uno (la misma
+   convención que el giro de −60° de las manos). Si en el casco el GPS muestra la espalda, invertir Y/Z ahí.
 5. La **zona 2** y la mina -640 no se revisaron en VR (otras CanvasLayer de `world.gd`, p. ej. la UI de la
    zona 2 y el contorno de objetos, no se ven en el casco; el contorno está desactivado en VR).
 6. Agarre: la mano cierra, vibra y el objeto queda medio segundo en el guante y "se guarda"; no hay física de
    objetos en la mano (no se pueden soltar ni lanzar).
 7. Sin viñeta de comodidad al caminar; giro solo por golpes de 30°.
-8. Commits hechos con autor Bemol69 noreply + Co-Authored-By; falta `git push`. El APK no va al repo (`Exportado/` ignorado).
+8. Todo subido a GitHub (`Bemol69/beriloz`, rama main). El APK no va al repo (`Exportado/` ignorado).

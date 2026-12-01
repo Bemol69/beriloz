@@ -2698,8 +2698,8 @@ func toggle_lamp() -> void:
 
 
 func _key_q() -> void:
-	if gps_hand != null and gps_hand.out and not pickaxe.out:
-		gps_hand.toggle()                    # sacar la picota guarda el GPS
+	if vr == null and gps_hand != null and gps_hand.out and not pickaxe.out:
+		gps_hand.toggle()                    # sacar la picota guarda el GPS (en VR cada cosa va en su mano)
 	pickaxe.toggle()
 
 
@@ -2797,7 +2797,7 @@ func toggle_map() -> void:
 		play("volver", -8.0)
 	elif ui_mode == "" and has_gps:
 		var g := gps_dev()
-		if not g.out and pickaxe != null and pickaxe.out:
+		if vr == null and not g.out and pickaxe != null and pickaxe.out:
 			pickaxe.toggle()                 # una mano para cada cosa: se guarda la picota
 		g.toggle()
 		if g.out and not has_meta("gps_hint"):
@@ -5055,7 +5055,7 @@ func _go_zone2() -> void:
 	tw.tween_callback(func():
 		play("rocas_caen", -2.0, 0.8)
 		death_l.add_theme_color_override("font_color", Paleta.INK)
-		death_l.text = "Bajando por la escalera de madera…" if level.zone == 1 and level.get("mine") != null else "Bajando por el pique ciego…"
+		death_l.text = ui.vt("Bajando por la escalera de madera…" if level.zone == 1 and level.get("mine") != null else "Bajando por el pique ciego…")
 		death_l.visible = true)
 	tw.tween_interval(0.6)
 	tw.tween_callback(_build_zone2)
@@ -5253,7 +5253,7 @@ func _die(why := "BERILOZ TE ATRAPÓ") -> void:
 	tw.parallel().tween_property(player.cam, "position:y", 0.35, 0.8)
 	tw.tween_property(ui.fade_r, "color:a", 1.0, 1.4)
 	tw.tween_callback(func():
-		death_l.text = why + "\n\n[E] Reintentar desde el fondo del pique"
+		death_l.text = ui.vt(why + "\n\n[E] Reintentar desde el fondo del pique")
 		death_l.visible = true)
 
 
@@ -5299,7 +5299,7 @@ func _win() -> void:
 	tw.tween_property(ui.fade_r, "color:a", 1.0, 3.5)
 	tw.tween_callback(func():
 		death_l.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1))
-		death_l.text = "Arriba entra aire frío. Afuera está amaneciendo.\n\nSALISTE DE LAS GALERÍAS\n\n[E] Volver al inicio"
+		death_l.text = ui.vt("Arriba entra aire frío. Afuera está amaneciendo.\n\nSALISTE DE LAS GALERÍAS\n\n[E] Volver al inicio")
 		death_l.visible = true)
 
 
@@ -6205,7 +6205,7 @@ func _enter_box(f: Node) -> void:
 		box_exp_tw.kill()
 	box_exp_tw = create_tween()
 	box_exp_tw.tween_property(env, "tonemap_exposure", 3.0, 2.0)
-	hide_l.text = "[E] levantar la tapa   ·   [ESPACIO] salir"
+	hide_l.text = ui.vt("[E] levantar la tapa   ·   [ESPACIO] salir")
 	hide_l.visible = true
 	# si el monstruo te vio entrar, viene a revisar el cajon (no lo abre si no te delatas)
 	if monster != null and is_instance_valid(monster) and mon_state in ["PERSIGUE", "ACECHA", "FLANQUEA", "LANZA"]:
@@ -6228,7 +6228,7 @@ func _toggle_lid() -> void:
 	hide_slit.visible = false
 	create_tween().tween_property(box_view_mat, "shader_parameter/open", 1.0 if lid_open else 0.0, 0.3)
 	_lp(not lid_open)
-	hide_l.text = ("[E] bajar la tapa   ·   [ESPACIO] salir" if lid_open else "[E] levantar la tapa   ·   [ESPACIO] salir")
+	hide_l.text = ui.vt(("[E] bajar la tapa   ·   [ESPACIO] salir" if lid_open else "[E] levantar la tapa   ·   [ESPACIO] salir"))
 	if not lid_open:
 		player.yaw = hide_yaw
 		player.pitch = -0.1
@@ -6328,7 +6328,7 @@ func box_grab(m: Node3D) -> void:
 		hiding = null
 		player.collision_layer = 2
 		player.set_physics_process(true)
-		death_l.text = "TE SACÓ DEL CAJÓN\n\n[E] Reintentar desde el fondo del pique"
+		death_l.text = ui.vt("TE SACÓ DEL CAJÓN\n\n[E] Reintentar desde el fondo del pique")
 		death_l.visible = true)
 
 
@@ -7268,7 +7268,7 @@ func _ladder_process(d: float) -> void:
 	var mine = level.mine
 	var hp: Vector3 = mine.deep_hole
 	_process_ride()
-	var going: bool = Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S) or auto
+	var going: bool = Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S) or auto 			or (vr != null and absf(vr.move_input().y) > 0.3)          # en el Quest: stick izquierdo
 	if going:
 		var dy := d * 0.55
 		ladder_y += dy

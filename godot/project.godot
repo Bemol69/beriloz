@@ -32,6 +32,9 @@ environment/ssao/quality=2
 environment/ssil/quality=2
 environment/volumetric_fog/volume_size=64
 environment/volumetric_fog/volume_depth=64
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile=0
+anti_aliasing/screen_space_roughness_limiter/enabled.mobile=false
+textures/default_filters/anisotropic_filtering_level.mobile=2
 
 [physics]
 

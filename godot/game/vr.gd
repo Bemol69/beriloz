@@ -7,14 +7,17 @@ extends Node3D
 ## teclado del PC, asi el juego no necesita una segunda logica para VR.
 ##
 ## MANDOS
-##  Izquierdo  stick: caminar hacia donde mira la cabeza · clic del stick (mantener): correr
-##             X: lampara del casco · Y: abrir y cerrar la mochila · Menu: pausa · gatillo: GPS
+##  Izquierdo  stick: caminar hacia donde mira la cabeza · clic del stick: correr (se apaga al soltar el stick)
+##             X: lampara del casco · Y: abrir y cerrar la mochila · Menu: pausa
+##             gatillo: sacar o guardar el GPS (queda en la mano izquierda: se lee acercandolo a la cara)
 ##  Derecho    mano con guante. Grip: agarrar lo que esta al alcance de la mano (mochila, casco, objetos)
-##             gatillo: usar lo que apunta el rayo (puertas, panel de clave, robots) · A: aceptar · B: volver
-##             stick: giro de 30 grados (en la mochila, el panel y los menus: moverse por las opciones)
-##             clic del stick: sacar o guardar la picota
-##  Agacharse  agachandose de verdad: manda la altura del casco sobre el piso.
-##  En la mochila: X combina; gatillo izq., grip izq. y clic stick izq. van a los bolsillos 1, 2 y 3.
+##             gatillo: usar lo que apunta el rayo (puertas, panel de clave, robots) · A: aceptar
+##             B: sacar o guardar la picota (en menus: volver). La picota queda en la mano derecha y golpea con
+##             el movimiento real del brazo; el gatillo da un golpe corto si uno juega sentado.
+##             stick: giro de 30 grados · stick abajo: agacharse/pararse (en la mochila, el panel y los menus:
+##             moverse por las opciones)
+##  Agacharse  agachandose de verdad (altura del casco) o con el stick derecho hacia abajo.
+##  En la mochila: stick der. elige, A usa, X combina, stick izq. a los lados cambia de bolsillo, Y cierra.
 
 const TURN := 0.5235988                  # 30 grados por golpe de stick
 const RAY_LEN := 3.0
@@ -58,6 +61,10 @@ var focus_src := ""                      # "mano" si lo enfocado esta al alcance
 var e_down := false
 var hmd_paused := false
 var carried: Array = []                  # [copia, mano, edad]
+var run_on := false                      # correr: clic del stick izquierdo lo prende, soltar el stick lo apaga
+var crouch_on := false                   # agachado con el stick derecho (comodo jugando sentado)
+var down_ready := true
+var pocket_ready := true
 
 
 func setup(w) -> void:
@@ -90,6 +97,7 @@ func setup(w) -> void:
 	_build_panel()
 	_build_fade()
 	_patch_world()
+	_optimize()
 	print("VR listo: casco=%s fisica=%d Hz" % [live, Engine.physics_ticks_per_second])
 
 
@@ -274,6 +282,93 @@ func _patch_world() -> void:
 		world.outline_rect.visible = false
 
 
+# ------------------------------------------------------------------ rendimiento en el Quest
+## (01-12) El Quest 3 dibuja dos ojos a 72-90 Hz con el renderer Mobile. Lo que en el PC da atmosfera y en el
+## casco cuesta mucho (o no existe en Mobile) se apaga; la niebla volumetrica pasa a niebla de distancia oscura,
+## asi las galerias siguen tragandose la luz. Las luces lejanas se apagan solas por distancia y solo las mas
+## cercanas al jugador proyectan sombra (ademas de la lampara del casco).
+const SHADOW_LIGHTS := 3                 # luces con sombra a la vez (sin contar la lampara del casco)
+const SHADOW_DIST := 16.0
+const LIGHT_FADE := 30.0                 # m: desde aqui la luz se desvanece y deja de calcularse
+var lights: Array = []
+var lights_t := 0.0
+var lights_scan_t := 0.0
+var panel_skip := false
+
+
+func _optimize() -> void:
+	var vp := get_viewport()
+	vp.mesh_lod_threshold = 2.0          # LOD algo mas agresivo: a 2 ojos se nota menos que en un monitor
+	var e: Environment = world.env
+	if e != null:
+		e.ssil_enabled = false
+		e.ssr_enabled = false
+		e.ssao_enabled = false
+		e.sdfgi_enabled = false
+		e.glow_enabled = false
+		e.volumetric_fog_enabled = false
+		e.fog_enabled = true
+		e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		e.fog_light_color = Color(0.018, 0.02, 0.022)
+		e.fog_light_energy = 1.0
+		e.fog_sun_scatter = 0.0
+		e.fog_sky_affect = 0.0
+		e.fog_density = 0.03
+	if world.cam_attr != null:
+		world.cam_attr.auto_exposure_enabled = false
+	_scan_lights()
+
+
+func _scan_lights() -> void:
+	lights.clear()
+	for n in get_tree().root.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		if l is DirectionalLight3D or l == player.lamp:
+			continue
+		if not l.has_meta("vr_sh"):
+			l.set_meta("vr_sh", l.shadow_enabled)
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = LIGHT_FADE
+			l.distance_fade_length = 6.0
+			l.distance_fade_shadow = SHADOW_DIST
+		if l.get_meta("vr_sh"):
+			lights.append(l)
+	for n in get_tree().root.find_children("*", "GPUParticles3D", true, false):
+		var gp := n as GPUParticles3D
+		if not gp.has_meta("vr_amt"):
+			gp.set_meta("vr_amt", gp.amount)
+			gp.amount = maxi(1, int(gp.amount * 0.5))       # la mitad de particulas: casi igual en el casco
+
+
+func _update_lights(d: float) -> void:
+	lights_scan_t -= d
+	if lights_scan_t <= 0.0:
+		lights_scan_t = 4.0                    # aparecen luces nuevas al cambiar de zona
+		_scan_lights()
+	lights_t -= d
+	if lights_t > 0.0:
+		return
+	lights_t = 0.3
+	var e: Environment = world.env
+	if e != null:
+		e.volumetric_fog_enabled = false       # algunas escenas la vuelven a prender
+		e.fog_density = clampf(e.volumetric_fog_density * 2.6, 0.02, 0.12)
+	var hp := cam.global_position
+	var near: Array = []
+	for l in lights:
+		if not is_instance_valid(l) or not (l as Node3D).is_inside_tree():
+			continue
+		var dd: float = (l as Node3D).global_position.distance_to(hp)
+		if dd < SHADOW_DIST and (l as Light3D).is_visible_in_tree():
+			near.append([dd, l])
+		else:
+			(l as Light3D).shadow_enabled = false
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	for i in near.size():
+		(near[i][1] as Light3D).shadow_enabled = i < SHADOW_LIGHTS
+	lights = lights.filter(func(x): return is_instance_valid(x))
+
+
 # ------------------------------------------------------------------ entrada de los mandos
 func _ctl(side: String) -> XRController3D:
 	return ctl_l if side == "l" else ctl_r
@@ -343,8 +438,12 @@ func _poll_input(d: float) -> void:
 	if ed["rax_button"] == 1:
 		_tap(KEY_E)
 	# --- B: volver / cerrar (en el juego libre no hace nada: asi no se pausa sin querer)
-	if ed["rby_button"] == 1 and (um != "" or world.mode != "play"):
-		_tap(KEY_ESCAPE)
+	if ed["rby_button"] == 1:
+		if um != "" or world.mode != "play":
+			_tap(KEY_ESCAPE)
+		elif playing and world.pickaxe != null:
+			_tap(KEY_Q)                                    # B: sacar o guardar la picota
+			_buzz(ctl_r, 0.3, 0.05)
 	# --- menu del mando izquierdo: pausa
 	if ed["lmenu_button"] == 1:
 		_tap(KEY_ESCAPE)
@@ -360,6 +459,12 @@ func _poll_input(d: float) -> void:
 			_tap(KEY_2)
 		if ed["lprimary_click"] == 1:
 			_tap(KEY_3)
+		var ls := _stick("l")                              # stick izq. a los lados: bolsillo anterior/siguiente
+		if absf(ls.x) > 0.7 and pocket_ready:
+			pocket_ready = false
+			_tap(KEY_1 + posmod(int(world.pocket) + int(signf(ls.x)), 3))
+		elif absf(ls.x) < 0.3:
+			pocket_ready = true
 	elif playing:
 		if ed["lax_button"] == 1:
 			_tap(KEY_F)
@@ -367,7 +472,10 @@ func _poll_input(d: float) -> void:
 			_tap(KEY_M)
 		if ed["rprimary_click"] == 1:
 			_tap(KEY_Q)
-		if ed["rgrip_click"] == 1:
+		if ed["lprimary_click"] == 1:
+			run_on = not run_on
+			_buzz(ctl_l, 0.25 if run_on else 0.1, 0.04)
+		if ed["rgrip_click"] == 1 and not _pick_out():
 			_grab(ctl_r, true)
 		if ed["lgrip_click"] == 1:
 			_grab(ctl_l, false)
@@ -398,6 +506,13 @@ func _poll_input(d: float) -> void:
 			player.yaw -= signf(rs.x) * TURN
 		elif absf(rs.x) < 0.3:
 			turn_ready = true
+		# stick derecho hacia abajo: agacharse o pararse sin bajar el cuerpo (sentado, o para no cansarse)
+		if rs.y < -0.75 and absf(rs.x) < 0.5 and down_ready and playing:
+			down_ready = false
+			crouch_on = not crouch_on
+			_buzz(ctl_r, 0.2, 0.04)
+		elif rs.y > -0.3:
+			down_ready = true
 
 
 func _arrow(v: Vector2i) -> int:
@@ -420,7 +535,18 @@ func move_input() -> Vector2:
 
 
 func run_input() -> bool:
-	return _b("l", "primary_click")
+	if _stick("l") == Vector2.ZERO:
+		run_on = false                    # al soltar el stick se deja de correr (como en la mayoria de juegos VR)
+	return run_on
+
+
+func _pick_out() -> bool:
+	return world.pickaxe != null and is_instance_valid(world.pickaxe) and world.pickaxe.out
+
+
+func _gps_out() -> bool:
+	var g = world.get("gps_hand")
+	return g != null and is_instance_valid(g) and g.out
 
 
 func move_basis() -> Basis:
@@ -433,6 +559,8 @@ func move_basis() -> Basis:
 
 ## Agachado si los ojos bajan de ~74 % de la altura de pie (con margen para no parpadear entre estados).
 func head_low(now_crouched: bool) -> bool:
+	if crouch_on:
+		return true
 	var th := minf(1.25, stand_h * 0.74)
 	return head_h < (th + 0.08 if now_crouched else th)
 
@@ -594,6 +722,7 @@ func _process(d: float) -> void:
 	_update_hands()
 	_update_laser()
 	_update_carried(d)
+	_update_lights(d)
 
 
 func _update_panel(d: float) -> void:
@@ -615,6 +744,9 @@ func _update_panel(d: float) -> void:
 		# los avisos siguen a la mirada con calma; un menu abierto se queda quieto salvo que uno se de vuelta
 		if not big or ang > 0.9:
 			panel_dir = panel_dir.slerp(fwd, 1.0 - exp(-d * (2.2 if not big else 3.0))).normalized()
+	# los avisos chicos se redibujan cada 2 cuadros (la mitad del costo); los menus, cada cuadro
+	panel_skip = not panel_skip
+	ui_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if big or not panel_skip else SubViewport.UPDATE_DISABLED
 	var dist := 1.3 if big else 1.6
 	panel.global_transform = Transform3D(Basis.looking_at(panel_dir), h.origin + panel_dir * dist + Vector3(0, -0.06, 0))
 
@@ -635,10 +767,13 @@ func _update_fade(d: float) -> void:
 
 
 func _update_hands() -> void:
-	tree_r.set("parameters/Grip/blend_amount", _f("r", "grip"))
-	tree_r.set("parameters/Trigger/blend_amount", _f("r", "trigger"))
-	tree_l.set("parameters/Grip/blend_amount", _f("l", "grip"))
-	tree_l.set("parameters/Trigger/blend_amount", _f("l", "trigger"))
+	# con la picota o el GPS en la mano, el puno queda cerrado sobre el mango
+	var pr := _pick_out()
+	var gl: bool = _gps_out() and world.ui_mode == ""
+	tree_r.set("parameters/Grip/blend_amount", 1.0 if pr else _f("r", "grip"))
+	tree_r.set("parameters/Trigger/blend_amount", 1.0 if pr else _f("r", "trigger"))
+	tree_l.set("parameters/Grip/blend_amount", 0.85 if gl else _f("l", "grip"))
+	tree_l.set("parameters/Trigger/blend_amount", 0.6 if gl else _f("l", "trigger"))
 
 
 func _update_laser() -> void:
@@ -885,6 +1020,104 @@ func run_test() -> void:
 	print("VR sentado: altura aprendida=%.2f, sentado derecho agachado=%s, inclinado agachado=%s" % [stand_h, not seated_ok, player.crouched])
 	cam.position = Vector3(0, 1.62, 0)
 	calib_t = 2.0
+	await w._wait(2.3)
+	# 8. agacharse con el stick derecho hacia abajo (y pararse igual)
+	sim["r_stick"] = Vector2(0, -1)
+	await w._wait(0.15)
+	sim["r_stick"] = Vector2.ZERO
+	await w._wait(0.4)
+	var c_stick: bool = player.crouched
+	sim["r_stick"] = Vector2(0, -1)
+	await w._wait(0.15)
+	sim["r_stick"] = Vector2.ZERO
+	await w._wait(0.6)
+	ok["agacharse_stick"] = c_stick and not player.crouched
+	print("VR stick der. abajo: agachado=%s, de nuevo de pie=%s" % [c_stick, not player.crouched])
+	# 9. correr: clic del stick izquierdo lo prende; soltar el stick lo apaga
+	player.global_position = Vector3(10.3, 0.1, -12.0)
+	player.yaw = PI
+	sim["l_stick"] = Vector2(0, 1)
+	await w._wait(0.6)
+	var walk_v: float = player.real_hs
+	await _press("l_primary_click")
+	await w._wait(0.8)
+	var run_v: float = player.real_hs
+	sim["l_stick"] = Vector2.ZERO
+	await w._wait(0.3)
+	ok["correr"] = run_v > walk_v * 1.3 and not run_on
+	print("VR correr con clic stick izq.: caminando %.2f m/s, corriendo %.2f m/s, se apaga al soltar=%s" % [walk_v, run_v, not run_on])
+	# 10. picota en la mano derecha: B la saca, golpe con el brazo contra el muro
+	if w.pickaxe == null:
+		w.has_pick = true
+		w.give("picota")
+		w.pickaxe = load("res://game/pickaxe.gd").new()
+		w.pickaxe.setup(w, player.cam)
+	if w.pickaxe.out:
+		w.pickaxe.toggle()
+	await _press("r_by_button")
+	await w._wait(0.3)
+	var pk: Node3D = w.pickaxe
+	var in_hand: bool = pk.out and pk.get_parent() == ctl_r and pk.visible
+	# muro: el rayo hacia la izquierda del jugador
+	var sp := get_world_3d().direct_space_state
+	var side: Vector3 = -player.global_basis.x
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + side * 6.0, 1)
+	q.exclude = [player.get_rid()]
+	var wh := sp.intersect_ray(q)
+	var hits := false
+	if not wh.is_empty():
+		var wp: Vector3 = wh["position"]
+		# la mano arranca a 70 cm del muro y lo cruza en 0,2 s (golpe de 3,5 m/s)
+		var lp: Vector3 = origin.global_transform.affine_inverse() * (wp - side * 0.75)
+		var dirl: Vector3 = origin.global_basis.inverse() * side
+		ctl_r.transform = Transform3D(Basis.looking_at(dirl, Vector3.UP).rotated(Vector3.UP, 0.0), lp)
+		await w._wait(0.2)
+		for i in 14:
+			ctl_r.position += dirl * 0.07
+			await get_tree().physics_frame
+			await get_tree().process_frame
+		hits = pk.hit_cd > 0.0
+		await w._shot("vr_picota_golpe")
+	ok["picota_mano"] = in_hand and hits
+	print("VR picota: en la mano der.=%s, golpe con el brazo pega en el muro=%s (muro a %.2f m)" % [in_hand, hits, -1.0 if wh.is_empty() else cam.global_position.distance_to(wh["position"])])
+	ctl_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), Vector3(0.2, 1.08, -0.34))
+	# 11. GPS en la mano izquierda con el gatillo izquierdo; picota y GPS a la vez (una en cada mano)
+	w.has_gps = true
+	await _press("l_trigger_click")
+	await w._wait(0.6)
+	var g = w.get("gps_hand")
+	ctl_l.position = Vector3(-0.06, 1.3, -0.3)
+	ctl_l.rotation = Vector3(deg_to_rad(55.0), deg_to_rad(-25.0), 0)
+	await w._wait(0.3)
+	await w._shot("vr_gps_mano")
+	ok["gps_mano"] = g != null and g.out and g.get_parent() == ctl_l and g.visible and pk.out
+	print("VR GPS: en la mano izq.=%s visible=%s, picota sigue en la der.=%s" % [g != null and g.get_parent() == ctl_l, g != null and g.visible, pk.out])
+	await _press("l_trigger_click")
+	await _press("r_by_button")
+	ctl_l.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), Vector3(-0.2, 1.08, -0.32))
+	# 12. mochila: stick izq. a los lados cambia de bolsillo; textos con botones del mando
+	await _press("l_by_button")
+	await w._wait(0.7)
+	var p0i: int = w.pocket
+	sim["l_stick"] = Vector2(1, 0)
+	await w._wait(0.15)
+	sim["l_stick"] = Vector2.ZERO
+	await w._wait(0.4)
+	var p1i: int = w.pocket
+	await w._shot("vr_mochila_bolsillo")
+	await _press("l_by_button")
+	await w._wait(0.4)
+	var txt: String = w.ui.vt("Abre la mochila con TAB")
+	ok["bolsillos_textos"] = p1i == (p0i + 1) % 3 and txt.find("botón Y") >= 0 and w.ui.vt("[Q] Sacar") == "[B] Sacar"
+	print("VR mochila: bolsillo %d -> %d con stick izq.; texto tutorial: '%s'" % [p0i, p1i, txt])
+	# 13. rendimiento: efectos de PC apagados y sombras solo en las luces cercanas
+	var shadowed := 0
+	for l in lights:
+		if is_instance_valid(l) and (l as Light3D).shadow_enabled:
+			shadowed += 1
+	var e: Environment = w.env
+	ok["rendimiento"] = shadowed <= SHADOW_LIGHTS and e != null and not e.ssil_enabled and not e.ssr_enabled and not e.volumetric_fog_enabled and e.fog_enabled
+	print("VR rendimiento: luces con sombra=%d de %d, ssil=%s ssr=%s niebla vol.=%s niebla simple=%s" % [shadowed, lights.size(), e.ssil_enabled, e.ssr_enabled, e.volumetric_fog_enabled, e.fog_enabled])
 	var bad := []
 	for k in ok:
 		if not ok[k]:

@@ -26,11 +26,26 @@ const HIT_AT := 0.42         # instante del impacto
 const REST_P := Vector3(0.34, -0.50, -0.50)
 const REST_R := Vector3(-0.55, 0.0, 0.42)
 
+# (01-12) Quest 3: la picota va en la mano derecha (pose "grip" del mando: -Z sale por el puno, -Y hacia los
+# nudillos, +Y hacia uno). El mango apunta por el puno hacia adelante/arriba y la punta hacia los nudillos, tomada a 10 cm del
+# extremo. Se golpea moviendo el brazo: si la punta va rapido y cruza algo, hay impacto.
+const VR_BASIS := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+const VR_MIN_SPEED := 1.7            # m/s de la punta para que cuente como golpe
+var vr_hand: Node3D = null
+var tip_local := Vector3(0, 0.3, -0.12)
+var prev_tip := Vector3.ZERO
+var tip_ok := false
+var hit_cd := 0.0
+
 
 func setup(w, c: Camera3D) -> void:
 	world = w
 	cam = c
-	cam.add_child(self)
+	if w.vr != null:
+		vr_hand = w.vr.ctl_r
+		vr_hand.add_child(self)
+	else:
+		cam.add_child(self)
 	model = world.level.props.spawn("picota_moderna", self, Vector3.ZERO, 0.0)
 	# el mango se toma a 25 cm del extremo: se corre el modelo para que la mano quede en el origen
 	model.position = Vector3(0, -0.25, 0)
@@ -50,6 +65,19 @@ func setup(w, c: Camera3D) -> void:
 	visible = false
 	position = REST_P + Vector3(0, -0.6, 0)
 	rotation = REST_R
+	if vr_hand != null:
+		# punta de la cabeza: el punto mas alto y mas adelantado del modelo (en el espacio de la picota)
+		var top := -1e9
+		var front := 1e9
+		for mi in model.find_children("*", "MeshInstance3D", true, false):
+			var ab: AABB = (mi as MeshInstance3D).get_aabb()
+			var xf: Transform3D = global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform
+			var box: AABB = xf * ab
+			top = maxf(top, box.end.y)
+			front = minf(front, box.position.z)
+		if top > -1e8:
+			tip_local = Vector3(0, top - 0.04, front + 0.03)
+		transform = Transform3D(VR_BASIS, VR_BASIS * Vector3(0, 0.15, 0))
 	dust_mat = StandardMaterial3D.new()
 	dust_mat.albedo_color = Color(0.55, 0.47, 0.38, 0.6)
 	dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -86,6 +114,9 @@ func swing() -> void:
 func _process(d: float) -> void:
 	if world == null:
 		return
+	if vr_hand != null:
+		_vr_process(d)
+		return
 	var target_p := REST_P
 	var target_r := REST_R
 	if not out:
@@ -120,15 +151,65 @@ func _process(d: float) -> void:
 	rotation = rotation.lerp(target_r, minf(1.0, d * 10.0))
 
 
+## VR: la picota sigue al mando. El gatillo (sin nada enfocado) da un golpe corto de muneca para quien juega
+## sentado; el golpe de verdad es mover el brazo.
+func _vr_process(d: float) -> void:
+	hit_cd = maxf(0.0, hit_cd - d)
+	var shown: bool = out and world.ui_mode == "" and world.hiding == null and not world.dead
+	visible = shown
+	if not shown:
+		tip_ok = false
+		swing_t = -1.0
+		return
+	var base := Transform3D(VR_BASIS, VR_BASIS * Vector3(0, 0.15, 0))
+	if swing_t >= 0.0:
+		swing_t += d
+		# alzar 0..0,16 s, bajar rapido hasta 0,26 s, volver hasta 0,45 s (giro sobre el puno)
+		var a := 0.0
+		if swing_t < 0.16:
+			a = -0.9 * smoothstep(0.0, 0.16, swing_t)
+		elif swing_t < 0.26:
+			a = lerpf(-0.9, 0.7, pow((swing_t - 0.16) / 0.1, 1.6))
+		else:
+			a = lerpf(0.7, 0.0, smoothstep(0.26, 0.45, swing_t))
+		base = Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO) * base
+		if swing_t >= 0.26 and not hit_done:
+			hit_done = true
+			var aim: Node3D = world.vr.aim_r
+			var from := aim.global_position
+			if not _impact_ray(from, from - aim.global_basis.z * 1.4):
+				world.play("swing", -12.0, randf_range(0.92, 1.08))
+		if swing_t >= 0.45:
+			swing_t = -1.0
+	transform = base
+	# golpe fisico: la punta recorre un tramo este cuadro; si va rapido y cruza roca o un mueble, pega ahi
+	var tip: Vector3 = global_transform * tip_local
+	if tip_ok and hit_cd <= 0.0 and d > 0.0:
+		var sp := tip.distance_to(prev_tip) / d
+		if sp > VR_MIN_SPEED:
+			var dir := (tip - prev_tip).normalized()
+			if _impact_ray(prev_tip - dir * 0.03, tip + dir * 0.05, clampf(sp / 4.0, 0.5, 1.2)):
+				hit_cd = 0.35
+	prev_tip = tip
+	tip_ok = true
+
+
 func _impact() -> void:
 	var from := cam.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_transform.basis.z * 2.3, 1)
-	q.exclude = [world.player.get_rid()]
-	var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty():
+	if not _impact_ray(from, from - cam.global_transform.basis.z * 2.3):
 		# golpe al aire: el silbido de la cabeza de acero (antes sonaba el cierre de la mochila; tools/make_swing.py)
 		world.play("swing", -12.0, randf_range(0.92, 1.08))
-		return
+
+
+## Lanza el rayo del golpe; devuelve true si pego en algo. 'power' escala el temblor y la vibracion (VR).
+func _impact_ray(from: Vector3, to: Vector3, power := 1.0) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	q.exclude = [world.player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return false
+	if world.vr != null:
+		world.vr._buzz(world.vr.ctl_r, clampf(0.6 * power, 0.3, 1.0), 0.09)
 	var pos: Vector3 = hit["position"]
 	var col: Object = hit["collider"]
 	world.play3d("pico", pos, -2.0, randf_range(0.95, 1.05))
@@ -137,6 +218,7 @@ func _impact() -> void:
 	world.player.shake(0.12)
 	if col is Node and (col as Node).has_meta("inter") and String((col as Node).get_meta("inter").get("kind", "")) == "rock":
 		_hit_rock(col as RigidBody3D, pos)
+	return true
 
 
 func _hit_rock(rb: RigidBody3D, pos: Vector3) -> void:

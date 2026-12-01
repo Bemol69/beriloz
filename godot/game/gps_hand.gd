@@ -33,13 +33,30 @@ var view_roll := 0.0                 # tomas grabadas con la camara acostada (cl
 const REST_P := Vector3(-0.125, -0.15, -0.33)
 const NEAR_P := Vector3(-0.004, -0.052, -0.15)
 const VP_SIZE := Vector2i(480, 580)  # 48 x 58 mm a 10 px/mm
+# (01-12) Quest 3: el aparato va tomado en la mano izquierda (pose "grip": -Z sale por el puno, -Y hacia los
+# nudillos, +Y hacia uno). Sale por arriba del puno con la pantalla hacia la cara; se lee acercando la mano, como uno real.
+const VR_BASIS := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+var vr_hand: Node3D = null
+var vr_xf := Transform3D(VR_BASIS, Vector3(0, 0.0, -0.07))
 
 
 func setup(w, c: Camera3D) -> void:
 	world = w
 	cam = c
-	cam.add_child(self)
+	if w.vr != null:
+		vr_hand = w.vr.ctl_l
+		vr_hand.add_child(self)
+	else:
+		cam.add_child(self)
 	model = world.level.props.spawn("gps_mano", self, Vector3.ZERO, 0.0)
+	if vr_hand != null:
+		# la base del aparato queda 2 cm dentro del puno, la cara un poco hacia el pulgar
+		var low := 1e9
+		for mi in _meshes(model):
+			var box: AABB = (model.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
+			low = minf(low, box.position.y)
+		if low < 1e8:
+			vr_xf = Transform3D(VR_BASIS, VR_BASIS * Vector3(0, -low - 0.02, 0.015))
 	for mi in _meshes(model):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(mi as MeshInstance3D).layers = 2
@@ -144,6 +161,12 @@ func _process(d: float) -> void:
 		glow.light_energy = 0.0
 		return
 	visible = true
+	if vr_hand != null:
+		# en el casco la mano real hace todo: solo aparece (crece desde el puno) y se esconde
+		var kk := k * k * (3.0 - 2.0 * k)
+		transform = vr_xf.scaled_local(Vector3.ONE * maxf(0.01, kk))
+		_tick_screen(d, p, kk)
+		return
 	# inercia: el aparato se atrasa un poco cuando uno gira la cabeza y se mece al caminar
 	var dyaw := wrapf(p.yaw - last_yaw, -PI, PI)
 	var dpit: float = p.pitch - last_pitch
@@ -179,6 +202,11 @@ func _process(d: float) -> void:
 	var f := 1.0 - exp(-d * 14.0)
 	position = position.lerp(pos, f)
 	quaternion = quaternion.slerp(want.get_rotation_quaternion(), f)
+	_tick_screen(d, p, ke)
+
+
+## Pantalla viva, luz propia, bateria y migas (igual en el PC y en el casco).
+func _tick_screen(d: float, p: Node3D, ke: float) -> void:
 	# senal: interferencia cerca del monstruo
 	var nz := 0.0
 	var mon = world.get("monster")
