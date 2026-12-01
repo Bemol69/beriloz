@@ -51,6 +51,7 @@ var panel_dir := Vector3.ZERO
 var fade: MeshInstance3D
 var fade_mat: StandardMaterial3D
 
+var hud: Node3D                          # HUD de gases en la visera (vr_hud.gd)
 var sim := {}                            # prueba sin casco: "l_stick"/"r_stick" Vector2, "r_trigger_click" bool...
 var prev := {}
 var stand_h := 1.62                      # altura de los ojos de pie (se aprende con el uso)
@@ -104,6 +105,9 @@ func setup(w) -> void:
 	_build_fade()
 	_patch_world()
 	_optimize()
+	hud = load("res://game/vr_hud.gd").new()
+	add_child(hud)
+	hud.setup(self)
 	tut = load("res://game/vr_tutorial.gd").new()
 	add_child(tut)
 	tut.setup(self)
@@ -1121,6 +1125,363 @@ func _tut_wait_done(id: String, secs: float) -> void:
 	print("VR TUTORIAL '%s' completado=%s" % [id, tut.done.has(id)])
 
 
+# ------------------------------------------------------------------ partidas al azar (-- --autotest --vr --vrpartidas)
+## (01-12) Juega como un jugador real con casco, al azar pero con sentido: sticks, todos los botones, caminar y
+## agacharse de verdad, golpes con el brazo, el GPS levantado y girado, menu de Meta (perdida de foco), el
+## tutorial activo como en una primera partida. Fase 1 en el pasillo de acceso (inicio real); fase 2 en el -640
+## con el equipo completo (analizador en la visera, picota, GPS) saltando por galerias y usando objetos.
+## Revisa en cada cuadro: caerse bajo el piso, posiciones invalidas, interfaz trabada, HUD de la visera
+## visible cuando corresponde, audio que vuelve tras el menu de Meta, picota en su mano.
+## Al final saca capturas del HUD normal, en alarma de O2, con el monstruo cerca (glitch) y mirado de frente.
+## semilla=N repite una partida exacta; varias semillas = varias partidas.
+var _pt_rel := {}                        # boton -> cuadros que le quedan apretado
+var _pt_drift := Vector3.ZERO
+var _pt_drift_n := 0
+var _pt_swing := -1.0
+var _pt_gps := -1.0
+var _pt_stats := {}
+
+
+func _pt_count(k: String) -> void:
+	_pt_stats[k] = int(_pt_stats.get(k, 0)) + 1
+
+
+func _pt_press(btn: String, frames: int) -> void:
+	sim[btn] = true
+	_pt_rel[btn] = frames
+	_pt_count(btn)
+
+
+func _pt_frame(d: float) -> void:
+	for b in _pt_rel.keys():
+		_pt_rel[b] -= 1
+		if _pt_rel[b] <= 0:
+			if b == "r_stick_off":
+				sim["r_stick"] = Vector2.ZERO
+			else:
+				sim[b] = false
+			_pt_rel.erase(b)
+	if _pt_drift_n > 0:
+		_pt_drift_n -= 1
+		cam.position += _pt_drift
+	var base := cam.position * Vector3(1, 0, 1)
+	# golpe de picota con el brazo: el mando derecho barre un arco de arriba hacia adelante y abajo
+	if _pt_swing >= 0.0:
+		_pt_swing += d
+		var k := clampf(_pt_swing / 0.28, 0.0, 1.0)
+		var a := lerpf(-1.1, 1.0, k)
+		ctl_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0) - a), base + Vector3(0.22, 1.25 + 0.45 * cos(a), -0.15 - 0.45 * sin(a)))
+		if k >= 1.0:
+			_pt_swing = -1.0
+			ctl_r.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), base + Vector3(0.2, 1.08, -0.34))
+	# GPS: la mano izquierda se acerca a la cara y gira la muneca
+	if _pt_gps >= 0.0:
+		_pt_gps += d
+		var g := clampf(_pt_gps / 1.6, 0.0, 1.0)
+		var near := sin(g * PI)
+		ctl_l.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)).rotated(Vector3.UP, sin(g * TAU) * 0.8),
+				base + Vector3(-0.2 + 0.1 * near, 1.08 + 0.3 * near, -0.32 + 0.12 * near))
+		if g >= 1.0:
+			_pt_gps = -1.0
+			ctl_l.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), base + Vector3(-0.2, 1.08, -0.32))
+
+
+func _pt_chaos(rng: RandomNumberGenerator, steps: int, errs: Array, phase: String, inters: Array, cells: Array) -> void:
+	var w = world
+	var stuck := 0
+	var want_t := 0.0
+	var unwant_t := 0.0
+	var focus_off := 0
+	var last_fps_chk := 0
+	for step in steps:
+		var r := rng.randf()
+		var um: String = w.ui_mode
+		var tele := false
+		if um == "menu":
+			# en la pausa no se elige "Salir" al azar: se suelta todo y se cierra con B
+			for b in _pt_rel.keys():
+				if b != "r_stick_off":
+					sim[b] = false
+			_pt_rel.clear()
+			sim["l_stick"] = Vector2.ZERO
+			sim["r_stick"] = Vector2.ZERO
+			await get_tree().process_frame
+			_pt_press("r_by_button", 2)
+		elif r < 0.22:
+			var mv := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+			sim["l_stick"] = mv if rng.randf() < 0.8 else Vector2.ZERO
+			if rng.randf() < 0.25:
+				_pt_press("l_primary_click", 2)     # correr
+			_pt_count("caminar_stick")
+		elif r < 0.3:
+			var rs: Vector2 = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1), Vector2(0, 1)][rng.randi() % 4]
+			sim["r_stick"] = rs
+			_pt_rel["r_stick_off"] = 4
+			_pt_count("stick_der")
+		elif r < 0.46:
+			var btns := ["r_trigger_click", "r_grip_click", "r_ax_button", "r_by_button", "l_ax_button", "l_by_button",
+					"l_trigger_click", "l_grip_click", "r_primary_click", "l_ax_button", "r_ax_button", "r_trigger_click"]
+			if rng.randf() < 0.04:
+				btns = ["l_menu_button"]           # el boton Menu solo, como lo aprieta una persona
+				for b in _pt_rel.keys():
+					if b != "r_stick_off":
+						sim[b] = false
+				_pt_rel.clear()
+				sim["r_stick"] = Vector2.ZERO
+			_pt_press(btns[rng.randi() % btns.size()], rng.randi_range(2, 10))
+		elif r < 0.55:
+			var a := rng.randf() * TAU
+			_pt_drift = Vector3(cos(a), 0.0, sin(a)) * 0.018            # ~1 m/s caminando de verdad
+			_pt_drift_n = rng.randi_range(20, 70)
+			_pt_count("caminar_real")
+		elif r < 0.6:
+			cam.position.y = 1.0 if cam.position.y > 1.3 else 1.7       # agacharse / pararse de verdad
+			_pt_count("agacharse_real")
+		elif r < 0.67 and _pt_swing < 0.0:
+			_pt_swing = 0.0
+			_pt_count("golpe_brazo")
+		elif r < 0.71 and _pt_gps < 0.0:
+			_pt_gps = 0.0
+			_pt_count("gps_mano")
+		elif r < 0.77 and phase == "mina" and not cells.is_empty() and um == "" and w.mode == "play":
+			var sp := _pt_spot(rng, cells)
+			if sp != Vector3.INF:
+				player.global_position = sp
+				player.velocity = Vector3.ZERO
+				tele = true
+				_pt_count("salto_galeria")
+		elif r < 0.82 and phase == "mina" and not inters.is_empty() and um == "" and w.mode == "play":
+			var n = inters[rng.randi() % inters.size()]
+			if is_instance_valid(n):
+				var src: Vector3 = (n as Node3D).global_position + Vector3(0, 0.3, 0)
+				var dst: Vector3 = src + Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
+				if w.level.rock_hit(src, dst) != null:
+					dst = src
+				player.global_position = dst
+				player.velocity = Vector3.ZERO
+				tele = true
+				if w.mode == "play":
+					w.interact(n)
+					_pt_count("usar_objeto")
+		elif r < 0.835 and focus_off == 0:
+			_lost_focus()                           # menu de Meta / casco sacado
+			focus_off = rng.randi_range(5, 30)
+			_pt_count("menu_meta")
+		await get_tree().process_frame
+		var d := get_process_delta_time()
+		_pt_frame(d)
+		if focus_off > 0:
+			focus_off -= 1
+			if not AudioServer.is_bus_mute(0) or not get_tree().paused:
+				errs.append("%s paso %d: con el menu de Meta el juego/audio sigue" % [phase, step])
+			if focus_off == 0:
+				_got_focus()
+				await get_tree().process_frame
+				if AudioServer.is_bus_mute(0) or get_tree().paused:
+					errs.append("%s paso %d: el audio o el juego no vuelven tras el menu de Meta" % [phase, step])
+			continue
+		if step % 3 == 0:
+			await get_tree().physics_frame
+		if w.zone != 1:
+			errs.append("%s: bajo a la zona 2 sin querer" % phase)
+			break
+		if tele:
+			continue
+		var pp: Vector3 = player.global_position
+		if is_nan(pp.x) or is_nan(pp.y) or is_nan(pp.z) or is_nan(cam.global_position.y):
+			errs.append("%s paso %d: posicion NaN" % [phase, step])
+			break
+		if phase == "mina":
+			var fy: float = w.level.floor_y(pp.x, pp.z)
+			if pp.y < fy - 1.5 and w.level.water_depth(pp) < 0.1 and not w.riding and w.mode != "cutscene":
+				errs.append("%s paso %d: cayo bajo el piso en %s (piso %.2f, tipo '%s')" % [phase, step, pp.snapped(Vector3.ONE * 0.01), fy, w.level.type_at(pp)])
+				player.global_position = Vector3(pp.x, fy + 0.3, pp.z)
+		elif pp.y < -4.0:
+			errs.append("%s paso %d: cayo bajo el pasillo (y=%.2f)" % [phase, step, pp.y])
+			break
+		if not w.mode in ["play", "fading", "cutscene"]:
+			errs.append("%s paso %d: modo raro %s" % [phase, step, w.mode])
+			w.mode = "play"
+		# interfaz trabada: un jugador apretaria B
+		if w.ui_mode != "":
+			stuck += 1
+			if stuck > 220:
+				errs.append("%s: trabado en ui_mode=%s" % [phase, w.ui_mode])
+				if w.ui_mode == "dialog":
+					await w._skip_dialog()
+				else:
+					_pt_press("r_by_button", 2)
+				stuck = 0
+		else:
+			stuck = 0
+		# HUD de la visera: aparece cuando corresponde y se va con los menus
+		if hud.wanted():
+			want_t += d
+			unwant_t = 0.0
+			if want_t > 1.2 and not hud.quad.visible:
+				errs.append("%s paso %d: HUD de gases no se ve" % [phase, step])
+				want_t = -999.0
+			if want_t > 1.2 and hud.dir.angle_to(-cam.global_basis.z) > 1.3:
+				errs.append("%s paso %d: HUD fuera de la vista" % [phase, step])
+				want_t = -999.0
+		else:
+			unwant_t += d
+			want_t = 0.0
+			if unwant_t > 0.8 and hud.quad.visible:
+				errs.append("%s paso %d: HUD de gases encima de ui=%s" % [phase, step, w.ui_mode])
+				unwant_t = -999.0
+		if w.pickaxe != null and w.pickaxe.out and w.pickaxe.get_parent() != ctl_r:
+			errs.append("%s paso %d: picota fuera de la mano" % [phase, step])
+		if step - last_fps_chk > 120:
+			last_fps_chk = step
+			_pt_stats["fps_min"] = minf(float(_pt_stats.get("fps_min", 999.0)), Engine.get_frames_per_second())
+	if focus_off > 0:
+		_got_focus()                             # la ronda termino con el menu de Meta abierto
+	sim["l_stick"] = Vector2.ZERO
+	sim["r_stick"] = Vector2.ZERO
+	for b in _pt_rel.keys():
+		sim[b] = false
+	_pt_rel.clear()
+
+
+## Punto libre para saltar (como apareceria un jugador): la capsula del cuerpo no toca nada solido ahi.
+## Saltar dentro de un mueble (el container de geologia) hacia que la fisica empujara el cuerpo a traves del muro.
+func _pt_free(pos: Vector3) -> bool:
+	var cs: CollisionShape3D = null
+	for ch in player.get_children():
+		if ch is CollisionShape3D:
+			cs = ch
+			break
+	if cs == null:
+		return true
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cs.shape
+	q.transform = Transform3D(Basis(), pos + cs.position)
+	q.collision_mask = player.collision_mask
+	q.exclude = [player.get_rid()]
+	return player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func _pt_spot(rng: RandomNumberGenerator, cells: Array) -> Vector3:
+	for i in 30:
+		var c: Vector2i = cells[rng.randi() % cells.size()]
+		var p: Vector3 = world.level.center(c.x, c.y) + Vector3(0, 0.3, 0)
+		if _pt_free(p):
+			return p
+	return Vector3.INF
+
+
+func _pt_hud_shot(id: String) -> void:
+	await world._wait(0.6)
+	await world._shot("vr_hud_" + id)
+	hud.vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../renders/juego_vr_hud_visor_%s.png" % id))
+
+
+func _pt_close_ui() -> void:
+	var guard := 0
+	while world.ui_mode != "" and guard < 20:
+		guard += 1
+		if world.ui_mode == "dialog":
+			await world._skip_dialog()
+		else:
+			_tap(KEY_ESCAPE)
+		await world._wait(0.25)
+
+
+func run_play_test() -> void:
+	var w = world
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(Time.get_unix_time_from_system()) % 100000
+	for a in w.args:
+		if String(a).begins_with("semilla="):
+			rng.seed = int(String(a).substr(8))
+	print("VR PARTIDA semilla=", rng.seed)
+	tut.reset()
+	tut.enabled = true                       # primera partida: el tutorial sale de verdad
+	var errs := []
+	w._start_play()
+	await w._wait(1.0)
+	# fase 1: el pasillo de acceso, como empieza el juego
+	await _pt_chaos(rng, 700, errs, "pasillo", [], [])
+	print("VR PARTIDA pasillo: errores=%d tutorial visto=%s" % [errs.size(), tut.done_log])
+	# fase 2: el -640 con todo el equipo
+	await _pt_close_ui()
+	w.has_pack = true
+	w.has_helmet = true
+	w.in_mine = true
+	w._env_for(true)
+	if w.level.base != null:
+		w.level.base.visible = false
+	w.level.mine.visible = true
+	for it in ["agua", "pila", "fusible", "cable", "cinta", "gps", "carcasa", "celda", "analizador"]:
+		w.give(it)
+	if w.pickaxe == null:
+		w.has_pick = true
+		w.give("picota")
+		w.pickaxe = load("res://game/pickaxe.gd").new()
+		w.pickaxe.setup(w, player.cam)
+	var cells: Array = []
+	for c in w.level.open_cells:
+		if w.level.t(c.x, c.y) != "k":
+			cells.append(c)
+	var inters := []
+	for n in w.level.find_children("*", "StaticBody3D", true, false):
+		if n.has_meta("inter") and not String((n as Node).get_meta("inter", {}).get("kind", "")) in ["deep", "winze", "cage", "jaula"]:
+			inters.append(n)
+	var p0 := _pt_spot(rng, cells)
+	player.global_position = p0
+	await w._wait(1.5)
+	var e1 := errs.size()
+	await _pt_chaos(rng, 1100, errs, "mina", inters, cells)
+	print("VR PARTIDA mina: errores=%d" % (errs.size() - e1))
+	# capturas del HUD de la visera: normal, alarma de O2, monstruo cerca, mirado de frente
+	var cut_t := 0.0
+	while w.mode != "play" and cut_t < 60.0:            # p. ej. tomo la jaula al azar: se espera el viaje
+		await w._wait(0.5)
+		cut_t += 0.5
+	if w.mode != "play":
+		errs.append("escena trabada: modo=%s tras 60 s" % w.mode)
+	elif cut_t > 0.0:
+		print("VR PARTIDA escena terminada en %.1f s" % cut_t)
+	await _pt_close_ui()
+	cam.position = Vector3(0, 1.7, 0)
+	cam.rotation = Vector3.ZERO
+	player.global_position = p0
+	w.gas_force = {"o2": 20.9, "co": 2.0, "h2s": 0.0, "ex": 1.0}
+	await _pt_hud_shot("normal")
+	print("VR PARTIDA estado: modo=%s ui=%s muerto=%s pausa=%s casco_pausa=%s analizador='%s' mira=%s escondido=%s zona=%d" % [w.mode, w.ui_mode, w.dead, get_tree().paused, hmd_paused, w.ui.an_l.text, w.ui.crosshair, w.hiding, w.zone])
+	var hud_ok: bool = hud.quad.visible
+	w.gas_force = {"o2": 18.6, "co": 2.0, "h2s": 0.0, "ex": 1.0}
+	await w._wait(0.8)
+	var alarm_ok: bool = w.gas_alarm == "A1 O2"
+	await _pt_hud_shot("alarma_o2")
+	w.gas_force = {"o2": 19.1, "co": 31.0, "ex": 14.0, "glitch": 0.7}
+	await _pt_hud_shot("glitch")
+	w.gas_force = {}
+	cam.rotation = Vector3(0.0, 0.56, 0.0)           # la cabeza gira hacia el HUD: se vuelve nitido
+	await w._wait(1.0)
+	var look_ok: bool = hud.look_k > 0.9
+	await _pt_hud_shot("mirado")
+	cam.rotation = Vector3.ZERO
+	_tap(KEY_TAB)                                   # en la mochila el HUD se va
+	await w._wait(0.8)
+	var inv_hidden: bool = w.ui_mode == "inv" and not hud.quad.visible
+	_tap(KEY_TAB)
+	await w._wait(0.3)
+	if not hud_ok:
+		errs.append("HUD no visible con el analizador")
+	if not alarm_ok:
+		errs.append("alarma de O2 no se dio (alarma=%s)" % w.gas_alarm)
+	if not look_ok:
+		errs.append("el HUD no se vuelve nitido al mirarlo (look_k=%.2f)" % hud.look_k)
+	if not inv_hidden:
+		errs.append("el HUD sigue sobre la mochila (ui=%s visible=%s)" % [w.ui_mode, hud.quad.visible])
+	print("VR PARTIDA acciones: ", _pt_stats)
+	for e in errs.slice(0, 25):
+		print("  ", e)
+	print("VR PARTIDA RESULTADO semilla=%d: %s (errores=%d)" % [rng.seed, "OK" if errs.is_empty() else "FALLA", errs.size()])
+
+
 func _tut_shot(id: String) -> void:
 	await world._shot("vr_tuto_" + id)
 	# la tarjeta sola, a resolucion completa (para revisar el diseno)
@@ -1134,6 +1495,9 @@ func run_test() -> void:
 		return
 	if "--vrmanos" in w.args:
 		await run_hands_test()
+		return
+	if "--vrpartidas" in w.args:
+		await run_play_test()
 		return
 	var cor = w.level.base.corridor
 	var ok := {}

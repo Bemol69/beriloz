@@ -432,7 +432,7 @@ func _draw_hud() -> void:
 		_draw_objective(c)
 		if world.ui_mode != "dialog":
 			_draw_gauges(c)
-		if an_l.text != "":
+		if an_l.text != "" and not vr:          # con casco va en la visera (vr_hud.gd)
 			_draw_analyzer(c)
 	if prog_bg.visible:
 		_draw_search(c)

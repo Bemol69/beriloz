@@ -104,6 +104,22 @@ picota, bolsillos con stick izq., textos con botones, sombras solo en 3 luces). 
 - El velo rojo de daño (`hurt_r`) se hace en la esfera del casco, no como un rectángulo en el panel.
 - `--pasillo` de escritorio sigue igual (clave, mochila, lámpara, andamio).
 
+## Audio, rocas y HUD de gases (01-12 noche)
+
+- Audio: pasos al caminar de verdad por la pieza (`pre_move` suma al `step_acc`), Master mudo con el menú de
+  Meta o el casco sacado, persecución en bus Musica y tutorial en bus SFX. Caso "audio" en `--vr`.
+- Rocas: `level.ROCK_HP = 4` para toda roca; cada golpe la oscurece; al cuarto revienta (`level._shatter`,
+  esquirlas sin física que vuelan y se disuelven) y las esquirlas chicas de los golpes también se deshacen.
+  Caso "rocas_4_golpes" en `--vr`.
+- HUD de gases en la visera (`godot/game/vr_hud.gd`): reemplaza al analizador 2D en VR (ui.gd no lo dibuja con
+  `vr`). Anillo de O₂ 16–22 %VOL con marca A1 en 19,5, CO/H₂S/EX con curva y umbral, franja AIRE RESPIRABLE o
+  ALARMA. Anclado al cuerpo con zona muerta (32° a la izquierda, a la altura de los ojos): se gira la cabeza para
+  mirarlo y se vuelve nítido; tenue en la periferia; glitch cerca del monstruo. `world.gas_force` fija lecturas
+  (solo pruebas).
+- Partidas al azar en VR: `-- --autotest --vr --vrpartidas semilla=N` (pasillo con tutorial + -640 con todo el
+  equipo: sticks, botones, caminar/agacharse de verdad, golpes con el brazo, GPS, menú de Meta, saltos y objetos).
+  Capturas `renders/juego_vr_hud_*.png` y `juego_vr_hud_visor_*.png`.
+
 ## Pendiente / lo que falta
 
 1. **Probarlo en el Quest 3**: orientación del guante (rotación −60° de la pose grip, como XR Tools), altura del

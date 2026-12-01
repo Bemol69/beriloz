@@ -2712,6 +2712,7 @@ var gas := {"o2": 20.9, "co": 0.0, "h2s": 0.0, "ex": 0.0}
 var gas_beat := 0.0
 var gas_alarm := ""
 var gas_glitch := 0.0
+var gas_force := {}
 var _gas_beep := 0.0
 const G7_SRC := Vector3(37.0, 0.0, 111.0)         # detras de la frente tronada
 
@@ -2754,6 +2755,11 @@ func _gas_update() -> void:
 	gas["co"] = maxf(0.0, co + sin(time * 1.3) * 0.6)
 	gas["h2s"] = maxf(0.0, h2s)
 	gas["ex"] = clampf(ex, 0.0, 99.0)
+	for gk in gas_force:                    # solo pruebas: fija lecturas para revisar alarmas
+		if gk == "glitch":
+			gas_glitch = float(gas_force[gk])
+		else:
+			gas[gk] = float(gas_force[gk])
 	var al := ""
 	if gas["co"] >= 50.0:
 		al = "A2 CO"
