@@ -34,6 +34,9 @@ con el Quest 3.
   el aire suena el silbido; lo suelto (cajas, tarros) sale empujado hacia donde iba la picota.
 - **GPS como objeto real**: el rumbo del plano sale de hacia dónde apunta el aparato (girar el mando gira el plano,
   como una brújula); acercarlo a la cara hace zoom (x1 a 45 cm hasta x2,2 a 18 cm, con "ZOOM" en pantalla).
+- **Agarre real**: `vr.fist_frame()` mide el hueco del puño en los huesos de la mano animada; el mango de la picota
+  pasa por ahí (pose "Grip Shaft" de XR Tools) y la base del GPS queda dentro del puño (pose "Hold"). Primeros planos:
+  `godot --path godot res://game/game.tscn -- --autotest --vr --vrmanos` → `renders/juego_vr_manos_*.png`.
 - Guante: material propio gris oscuro mate en la capa 4; la luz de la pantalla del GPS no lo ilumina (lo dejaba celeste).
 - Picota y GPS se pueden llevar a la vez (una en cada mano).
 - **Agacharse**: de verdad (altura del casco) o con el stick derecho hacia abajo.

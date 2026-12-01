@@ -59,7 +59,7 @@ func setup(w, c: Camera3D) -> void:
 			var box: AABB = (model.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
 			low = minf(low, box.position.y)
 		if low < 1e8:
-			vr_xf = Transform3D(VR_BASIS, VR_BASIS * Vector3(0, -low - 0.02, 0.015))
+			vr_xf = Transform3D(Basis(), Vector3(0, -low - 0.035, 0.0))
 	for mi in _meshes(model):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(mi as MeshInstance3D).layers = 2
@@ -169,7 +169,9 @@ func _process(d: float) -> void:
 	if vr_hand != null:
 		# en el casco la mano real hace todo: solo aparece (crece desde el puno) y se esconde
 		var kk := k * k * (3.0 - 2.0 * k)
-		transform = vr_xf.scaled_local(Vector3.ONE * maxf(0.01, kk))
+		# la base del aparato dentro del puno (hueco medido en los huesos de la mano), la pantalla hacia la palma,
+		# o sea hacia uno cuando se mira la mano
+		transform = (world.vr.fist_frame(false) * vr_xf).scaled_local(Vector3.ONE * maxf(0.01, kk))
 		_vr_read(d)
 		_tick_screen(d, p, kk)
 		return

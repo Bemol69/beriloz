@@ -30,6 +30,7 @@ const REST_R := Vector3(-0.55, 0.0, 0.42)
 # nudillos, +Y hacia uno). El mango apunta por el puno hacia adelante/arriba y la punta hacia los nudillos, tomada a 10 cm del
 # extremo. Se golpea moviendo el brazo: si la punta va rapido y cruza algo, hay impacto.
 const VR_BASIS := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+const VR_GRIP_UP := 0.15             # el origen de la picota queda 15 cm mas arriba del puno por el mango
 const VR_MIN_SPEED := 1.7            # m/s de la punta para que cuente como golpe
 var vr_hand: Node3D = null
 var tip_local := Vector3(0, 0.3, -0.12)
@@ -164,7 +165,8 @@ func _vr_process(d: float) -> void:
 		tip_ok = false
 		swing_t = -1.0
 		return
-	var base := Transform3D(VR_BASIS, VR_BASIS * Vector3(0, 0.15, 0))
+	# el mango pasa por el hueco del puno (medido en los huesos de la mano), tomado a 10 cm del extremo
+	var base: Transform3D = world.vr.fist_frame(true) * Transform3D(Basis(), Vector3(0, VR_GRIP_UP, 0))
 	if swing_t >= 0.0:
 		swing_t += d
 		# alzar 0..0,16 s, bajar rapido hasta 0,26 s, volver hasta 0,45 s (giro sobre el puno)
@@ -175,7 +177,7 @@ func _vr_process(d: float) -> void:
 			a = lerpf(-0.9, 0.7, pow((swing_t - 0.16) / 0.1, 1.6))
 		else:
 			a = lerpf(0.7, 0.0, smoothstep(0.26, 0.45, swing_t))
-		base = Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO) * base
+		base = base * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO)
 		if swing_t >= 0.26 and not hit_done:
 			hit_done = true
 			var aim: Node3D = world.vr.aim_r

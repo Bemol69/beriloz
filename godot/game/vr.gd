@@ -23,6 +23,8 @@ const TURN := 0.5235988                  # 30 grados por golpe de stick
 const RAY_LEN := 3.0
 const REACH := 0.17                      # radio de la mano para agarrar (m)
 const HANDS := "res://addons/godot-xr-tools/hands/"
+const HOLD_PICK := "Grip Shaft"
+const HOLD_GPS := "Hold"
 const NAV_MODES := ["inv", "keypad", "menu", "term", "map"]
 
 var world
@@ -37,6 +39,8 @@ var aim_r: XRController3D
 var hand_l: Node3D
 var hand_r: Node3D
 var tree_l: AnimationTree
+var skel_r: Skeleton3D
+var skel_l: Skeleton3D
 var tree_r: AnimationTree
 var laser: MeshInstance3D
 var laser_mat: StandardMaterial3D
@@ -60,6 +64,7 @@ var last_ui := "?"
 var focus_src := ""                      # "mano" si lo enfocado esta al alcance del guante, "rayo" si no
 var e_down := false
 var hmd_paused := false
+var review_cam: Camera3D = null          # solo pruebas: camara que mira las manos de cerca
 var carried: Array = []                  # [copia, mano, edad]
 var run_on := false                      # correr: clic del stick izquierdo lo prende, soltar el stick lo apaga
 var crouch_on := false                   # agachado con el stick derecho (comodo jugando sentado)
@@ -143,10 +148,12 @@ func _build_hands() -> void:
 	var r: Array = _make_hand(true)
 	hand_r = r[0]
 	tree_r = r[1]
+	skel_r = r[2]
 	ctl_r.add_child(hand_r)
 	var l: Array = _make_hand(false)
 	hand_l = l[0]
 	tree_l = l[1]
+	skel_l = l[2]
 	ctl_l.add_child(hand_l)
 
 
@@ -161,7 +168,8 @@ func _make_hand(right: bool) -> Array:
 	model.add_child(ap)
 	var at := AnimationTree.new()
 	wrap.add_child(at)
-	at.tree_root = load(HANDS + "animations/%s/hand_blend_tree.tres" % side)
+	# copia propia del arbol: la pose de puno cerrado cambia segun lo que se tenga en la mano
+	at.tree_root = (load(HANDS + "animations/%s/hand_blend_tree.tres" % side) as AnimationNodeBlendTree).duplicate(true)
 	at.root_node = at.get_path_to(model)
 	at.anim_player = at.get_path_to(ap)
 	at.active = true
@@ -169,7 +177,11 @@ func _make_hand(right: bool) -> Array:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = mat
 		(mi as MeshInstance3D).layers = 4         # capa propia: la luz de la pantalla del GPS no quema el guante
-	return [wrap, at]
+	var sk: Skeleton3D = null
+	for n in model.find_children("*", "Skeleton3D", true, false):
+		sk = n
+		break
+	return [wrap, at, sk]
 
 
 var _glove: Material
@@ -716,7 +728,7 @@ func _update_carried(d: float) -> void:
 
 # ------------------------------------------------------------------ cada cuadro
 func _process(d: float) -> void:
-	if not cam.current:
+	if not cam.current and review_cam == null:
 		cam.current = true            # la intro y algunas escenas usan otra camara: con casco solo vale la del casco
 	if hmd_paused:
 		return                        # menu de Meta abierto o casco sacado: los botones no tocan el juego
@@ -770,14 +782,65 @@ func _update_fade(d: float) -> void:
 	fade.visible = col.a > 0.003
 
 
+## Hueco del puno cerrado, medido en los huesos de la mano animada (en el espacio del mando):
+##  origen = centro del tubo que forman los dedos (entre los metacarpianos y las falanges medias),
+##  +Y = eje del tubo saliendo por el lado del pulgar/indice, -Z = hacia los dedos (afuera del puno), +Z = palma.
+## La picota y el GPS se ponen con esto: el mango pasa de verdad por dentro de los dedos.
+const FINGERS := ["Index", "Middle", "Ring", "Little"]
+func fist_frame(right: bool) -> Transform3D:
+	var sk: Skeleton3D = skel_r if right else skel_l
+	var c: XRController3D = ctl_r if right else ctl_l
+	var fb := Transform3D(Basis(), Vector3(0, 0, -0.03))
+	if sk == null or not sk.is_inside_tree():
+		return fb
+	var suf := "_R" if right else "_L"
+	var to_c: Transform3D = c.global_transform.affine_inverse() * sk.global_transform
+	var mc := Vector3.ZERO
+	var mid := Vector3.ZERO
+	var n := 0
+	for f in FINGERS:
+		var a := sk.find_bone(f + "_Metacarpal" + suf)
+		var b := sk.find_bone(f + "_Intermediate" + suf)
+		if a < 0 or b < 0:
+			continue
+		mc += to_c * sk.get_bone_global_pose(a).origin
+		mid += to_c * sk.get_bone_global_pose(b).origin
+		n += 1
+	var ip := sk.find_bone("Index_Proximal" + suf)
+	var lp := sk.find_bone("Little_Proximal" + suf)
+	if n == 0 or ip < 0 or lp < 0:
+		return fb
+	mc /= n
+	mid /= n
+	var axis: Vector3 = (to_c * sk.get_bone_global_pose(ip).origin - to_c * sk.get_bone_global_pose(lp).origin).normalized()
+	var out := mid - mc
+	out = (out - axis * out.dot(axis)).normalized()
+	var z := -out
+	var x := axis.cross(z).normalized()
+	return Transform3D(Basis(x, axis, z), mc.lerp(mid, 0.5))
+
+
+## Pose del puno cerrado: "Grip" (agarre normal), "Grip Shaft" (mango de la picota), "Hold" (GPS).
+var _hold := {}
+func _set_hold(at: AnimationTree, anim: String) -> void:
+	if _hold.get(at, "") == anim:
+		return
+	_hold[at] = anim
+	var bt := at.tree_root as AnimationNodeBlendTree
+	for nn in ["ClosedHand1", "ClosedHand2"]:
+		(bt.get_node(nn) as AnimationNodeAnimation).animation = StringName(anim)
+
+
 func _update_hands() -> void:
 	# con la picota o el GPS en la mano, el puno queda cerrado sobre el mango
 	var pr := _pick_out()
 	var gl: bool = _gps_out() and world.ui_mode == ""
+	_set_hold(tree_r, HOLD_PICK if pr else "Grip")
+	_set_hold(tree_l, HOLD_GPS if gl else "Grip")
 	tree_r.set("parameters/Grip/blend_amount", 1.0 if pr else _f("r", "grip"))
 	tree_r.set("parameters/Trigger/blend_amount", 1.0 if pr else _f("r", "trigger"))
-	tree_l.set("parameters/Grip/blend_amount", 0.85 if gl else _f("l", "grip"))
-	tree_l.set("parameters/Trigger/blend_amount", 0.6 if gl else _f("l", "trigger"))
+	tree_l.set("parameters/Grip/blend_amount", 1.0 if gl else _f("l", "grip"))
+	tree_l.set("parameters/Trigger/blend_amount", 1.0 if gl else _f("l", "trigger"))
 
 
 func _update_laser() -> void:
@@ -861,8 +924,60 @@ func _kp_goto(i: int) -> void:
 		await world._wait(0.08)
 
 
+## Primeros planos de las manos con la picota y el GPS (-- --autotest --vr --vrmanos)
+func run_hands_test() -> void:
+	var w = world
+	w._start_play()
+	player.global_position = Vector3(10.3, 0.1, -12.0)
+	player.yaw = PI
+	await w._wait(1.0)
+	w.has_pick = true
+	w.has_gps = true
+	w.pickaxe = load("res://game/pickaxe.gd").new()
+	w.pickaxe.setup(w, player.cam)
+	if not w.pickaxe.out:
+		w.pickaxe.toggle()
+	w.toggle_map()
+	await w._wait(0.8)
+	var poses := {
+		"frente": [Vector3(0.14, 1.36, -0.34), Vector3(60, 0, 0), Vector3(-0.12, 1.36, -0.3), Vector3(60, 0, 0)],
+		"lado": [Vector3(0.18, 1.4, -0.3), Vector3(60, 70, 0), Vector3(-0.16, 1.4, -0.3), Vector3(60, -70, 0)],
+		"leer": [Vector3(0.25, 1.1, -0.3), Vector3(60, 0, 0), Vector3(-0.03, 1.45, -0.26), Vector3(75, -10, 0)],
+	}
+	review_cam = Camera3D.new()
+	review_cam.fov = 40.0
+	review_cam.near = 0.02
+	add_child(review_cam)
+	var lt := OmniLight3D.new()
+	lt.light_energy = 1.2
+	lt.omni_range = 3.0
+	review_cam.add_child(lt)
+	lt.position = Vector3(0.2, 0.3, 0.1)
+	for k in poses:
+		var pz: Array = poses[k]
+		ctl_r.position = pz[0]
+		ctl_r.rotation_degrees = pz[1]
+		ctl_l.position = pz[2]
+		ctl_l.rotation_degrees = pz[3]
+		await w._wait(0.5)
+		for side in ["r", "l"]:
+			var c: XRController3D = ctl_r if side == "r" else ctl_l
+			for vw in [["a", Vector3(0.0, 0.08, 0.45)], ["b", Vector3(0.4 if side == "r" else -0.4, 0.05, 0.05)]]:
+				var eye: Vector3 = c.global_position + player.global_basis * (vw[1] as Vector3)
+				review_cam.global_transform = Transform3D(Basis.looking_at((c.global_position + Vector3(0, 0.08, 0) - eye).normalized()), eye)
+				review_cam.current = true
+				await w._wait(0.15)
+				await w._shot("vr_manos_%s_%s_%s" % [k, side, vw[0]])
+	review_cam.queue_free()
+	review_cam = null
+	print("VR MANOS listo")
+
+
 func run_test() -> void:
 	var w = world
+	if "--vrmanos" in w.args:
+		await run_hands_test()
+		return
 	var cor = w.level.base.corridor
 	var ok := {}
 	w._start_play()
