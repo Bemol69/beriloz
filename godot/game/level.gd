@@ -2118,6 +2118,7 @@ var winze_c := Vector3.ZERO
 var blast_rocks: Array = []
 var charge_pos := Vector3.ZERO
 const HOLE_R := 0.75
+const ROCK_HP := 4                  # golpes de picota que aguanta cualquier roca
 
 
 ## Roca partible: cuerpo rigido congelado (estatico) con forma convexa de su propia malla.
@@ -2139,7 +2140,7 @@ func make_rock(pos: Vector3, r: float, seed_i: int, frozen := true) -> RigidBody
 	rb.add_child(mi)
 	add_child(rb)
 	rb.global_position = pos
-	rb.set_meta("inter", {"kind": "rock", "name": "roca", "hp": clampi(int(r * 3.0), 2, 6), "r": r})
+	rb.set_meta("inter", {"kind": "rock", "name": "roca", "hp": ROCK_HP, "r": r})
 	rb.set_meta("mesh", mi)
 	winze_rocks.append(rb)
 	return rb
@@ -2164,40 +2165,61 @@ func rocks_left() -> int:
 	return n
 
 
-## La roca golpeada se parte: si es grande, en 2-3 trozos medianos que caen y se reacomodan;
-## si es chica, en esquirlas. Lo que cae sobre la boca del pique se va hacia abajo.
+## La roca rota revienta: la malla se infla un instante y desaparece, y salen esquirlas que vuelan en arco,
+## giran y se disuelven (sin fisica: no dejan escombro ni gastan CPU en el visor). Lo que estaba apoyado encima cae.
 func break_rock(rb: RigidBody3D) -> void:
 	var r: float = rb.get_meta("inter")["r"]
 	var at := rb.global_position
 	rb.collision_layer = 0
-	# lo que estaba apoyado encima pierde el apoyo y cae
 	for o in _alive_rocks():
 		if o.has_meta("rests_on") and o.get_meta("rests_on") == rb:
 			o.remove_meta("rests_on")
 			(o as RigidBody3D).freeze = false
 			(o as RigidBody3D).apply_central_impulse(Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * (o as RigidBody3D).mass * 0.5)
 			_settle_later(o)
-	var pieces := []
-	if r >= 0.4:
-		var n := 4 if r > 1.5 else (3 if r > 0.9 else 2)
-		for i in n:
-			var a := TAU * i / n + randf() * 0.6
-			var fr := r * randf_range(0.42, 0.56)
-			var fp := at + Vector3(cos(a), 0.15, sin(a)) * r * 0.45
-			var f := make_rock(fp, fr, randi() % 900, false)
-			f.linear_velocity = Vector3(cos(a), 0.6, sin(a)) * randf_range(0.6, 1.4)
-			f.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
-			pieces.append(f)
-	else:
-		for i in randi_range(4, 6):
-			var fr2 := r * randf_range(0.25, 0.42)
-			var f2 := make_rock(at + Vector3(randf_range(-0.2, 0.2), 0.1, randf_range(-0.2, 0.2)), fr2, randi() % 900, false)
-			f2.collision_layer = 0                       # esquirla: no estorba ni se pica
-			f2.linear_velocity = Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.0), randf_range(-1.5, 1.5))
-			pieces.append(f2)
-	for f3 in pieces:
-		_settle_later(f3)
-	rb.queue_free()
+	var mi: MeshInstance3D = rb.get_meta("mesh")
+	var tw := rb.create_tween()
+	tw.tween_property(mi, "scale", mi.scale * 1.12, 0.06).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(rb.queue_free)
+	_shatter(at, r)
+	get_tree().create_timer(0.4).timeout.connect(func(): world.on_rock_settled())
+
+
+func _shatter(at: Vector3, r: float) -> void:
+	var m: StandardMaterial3D = (mats["rock"] as StandardMaterial3D).duplicate()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	var root := Node3D.new()
+	add_child(root)
+	root.global_position = at
+	var shards := []
+	var n := clampi(int(8 + r * 6.0), 8, 20)
+	for i in n:
+		var s := MeshInstance3D.new()
+		var sz := r * randf_range(0.1, 0.24)
+		s.mesh = boulder_mesh(randi() % 900, sz)
+		s.material_override = m
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(s)
+		var a := randf() * TAU
+		var p0 := Vector3(cos(a), randf_range(0.0, 0.8), sin(a)) * r * 0.35
+		s.position = p0
+		var v := Vector3(cos(a), randf_range(0.5, 1.6), sin(a)) * randf_range(1.6, 3.6) * clampf(0.6 + r * 0.3, 0.7, 1.4)
+		var w := Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+		shards.append([s, p0, v, w])
+	var floor_y := -r * 0.45
+	var life := 1.1
+	var tw := root.create_tween().set_parallel(true)
+	tw.tween_method(func(t: float):
+		for sh in shards:
+			var node: MeshInstance3D = sh[0]
+			var p: Vector3 = sh[1] + sh[2] * t + Vector3(0, -6.5, 0) * t * t
+			p.y = maxf(p.y, floor_y)
+			node.position = p
+			node.rotation = sh[3] * t
+			node.scale = Vector3.ONE * (1.0 - smoothstep(0.45, 1.0, t / life) * 0.85)
+		, 0.0, life, life)
+	tw.tween_property(m, "albedo_color:a", 0.0, life * 0.55).set_delay(life * 0.45).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(root.queue_free)
 
 
 ## Cuando un trozo deja de moverse: si quedo sobre la boca y es chico, cae por el pique; si no, se congela.

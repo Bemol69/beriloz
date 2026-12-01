@@ -232,7 +232,7 @@ func _impact_ray(from: Vector3, to: Vector3, power := 1.0) -> bool:
 	_dust(pos, hit["normal"], 14)
 	world.player.shake(0.12)
 	if col is Node and (col as Node).has_meta("inter") and String((col as Node).get_meta("inter").get("kind", "")) == "rock":
-		_hit_rock(col as RigidBody3D, pos, 2 if power >= 1.0 and vr_hand != null else 1)
+		_hit_rock(col as RigidBody3D, pos)          # toda roca aguanta 4 golpes, con o sin casco
 	elif col is RigidBody3D and vr_hand != null:
 		# lo suelto (cajas, tarros) sale empujado hacia donde iba la picota
 		(col as RigidBody3D).apply_impulse(tip_vel.limit_length(6.0) * 0.6 * power, pos - (col as RigidBody3D).global_position)
@@ -245,16 +245,27 @@ func _hit_rock(rb: RigidBody3D, pos: Vector3, dmg := 1) -> void:
 	var mi: MeshInstance3D = rb.get_meta("mesh")
 	if int(data["hp"]) > 0:
 		# se agrieta: se achica un poco, tiembla y suelta esquirlas
+		# cada golpe la deja mas oscura y trizada: se nota cuanto le falta (aguanta 4)
 		var tw := create_tween()
 		var s0 := mi.scale
-		tw.tween_property(mi, "scale", s0 * 0.9, 0.05)
+		var mat := mi.material_override as StandardMaterial3D
+		if mat != null and not rb.has_meta("own_mat"):
+			mat = mat.duplicate()
+			mi.material_override = mat
+			rb.set_meta("own_mat", true)
+		if mat != null:
+			mat.albedo_color = mat.albedo_color.darkened(0.12)
+		tw.tween_property(mi, "scale", s0 * 0.94, 0.05)
 		tw.tween_property(mi, "position", Vector3(randf_range(-0.03, 0.03), 0, randf_range(-0.03, 0.03)), 0.04)
 		tw.tween_property(mi, "position", Vector3.ZERO, 0.08)
 		_chips(pos, 3, 0.05)
 		return
-	# se parte: crujido y trozos que caen, polvo; los trozos medianos quedan para seguir picando
-	world.play3d("roca_rompe", rb.global_position, -3.0, randf_range(0.92, 1.08))
-	_dust(rb.global_position, Vector3.UP, 40)
+	# cuarto golpe: revienta y se deshace en esquirlas y polvo (no deja trozos para seguir picando)
+	world.play3d("roca_rompe", rb.global_position, -1.0, randf_range(0.88, 1.0))
+	_dust(rb.global_position, Vector3.UP, 60)
+	world.player.shake(0.3)
+	if world.vr != null:
+		world.vr._buzz(world.vr.ctl_r, 1.0, 0.22)
 	if world.player.focus == rb:
 		world.set_focus(rb, null)
 		world.player.focus = null
@@ -282,10 +293,13 @@ func _chips(at: Vector3, n: int, size: float) -> void:
 		b.global_position = at + Vector3(randf_range(-0.2, 0.2), randf_range(0.05, 0.3), randf_range(-0.2, 0.2))
 		b.linear_velocity = Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 2.5), randf_range(-1.5, 1.5))
 		b.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
-		# los trozos quedan en el piso como escombro (se congelan para no gastar fisica)
-		get_tree().create_timer(4.0).timeout.connect(func():
+		# las esquirlas caen, se achican y se deshacen: no queda escombro en el piso
+		get_tree().create_timer(randf_range(1.6, 2.2)).timeout.connect(func():
 			if is_instance_valid(b):
-				b.freeze = true)
+				b.freeze = true
+				var tw := b.create_tween()
+				tw.tween_property(mi, "scale", Vector3.ONE * 0.001, 0.6).set_ease(Tween.EASE_IN)
+				tw.tween_callback(b.queue_free))
 
 
 func _dust(at: Vector3, nrm: Vector3, amount: int) -> void:

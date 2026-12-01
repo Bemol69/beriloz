@@ -1437,6 +1437,20 @@ func run_test() -> void:
 	var tut_bus := String(tut.snd.bus)
 	ok["audio"] = room_steps >= 1 and idle_steps == 0 and muted and unmuted and chase_bus == "Musica" and tut_bus == "SFX"
 	print("VR audio: pasos caminando en la pieza=%d quieto=%d mudo_sin_casco=%s vuelve=%s persecucion=%s tutorial=%s" % [room_steps, idle_steps, muted, unmuted, chase_bus, tut_bus])
+	# 15. rocas: aguantan 4 golpes, al cuarto revientan en esquirlas que se disuelven sin dejar escombro
+	var rk: RigidBody3D = w.level.make_rock(player.global_position + player.global_basis * Vector3(0, 0.4, -1.4), 0.8, 77)
+	var nodes0: int = w.level.get_child_count()
+	var alive_after := []
+	for i in 4:
+		w.pickaxe._hit_rock(rk, rk.global_position)
+		await w._wait(0.15)
+		alive_after.append(is_instance_valid(rk) and rk.collision_layer != 0)
+	await w._wait(0.2)
+	var flying: int = w.level.get_child_count() - nodes0
+	await w._wait(3.2)
+	var left: int = w.level.get_child_count() - nodes0
+	ok["rocas_4_golpes"] = alive_after == [true, true, true, false] and not is_instance_valid(rk) and flying >= 1 and left <= 0
+	print("VR rocas: entera tras cada golpe=%s, esquirlas en el aire=%d, restos al final=%d" % [alive_after, flying, left])
 	var bad := []
 	for k in ok:
 		if not ok[k]:
