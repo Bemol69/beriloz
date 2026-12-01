@@ -168,6 +168,7 @@ func _make_hand(right: bool) -> Array:
 	var mat: Material = _glove_material()
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = mat
+		(mi as MeshInstance3D).layers = 4         # capa propia: la luz de la pantalla del GPS no quema el guante
 	return [wrap, at]
 
 
@@ -175,10 +176,13 @@ var _glove: Material
 func _glove_material() -> Material:
 	## guante de trabajo: la textura del guante de XR Tools oscurecida y mas aspera (cuero/nitrilo usado)
 	if _glove == null:
-		var m: BaseMaterial3D = (load(HANDS + "materials/labglove.tres") as BaseMaterial3D).duplicate()
-		m.albedo_color = Color(0.42, 0.4, 0.37)
-		m.clearcoat_enabled = false
-		m.roughness = 1.0
+		# material propio: el de XR Tools es un guante de laboratorio azul y brillante (su mapa ORM lo hace satinado)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.15, 0.15, 0.16)      # nitrilo gris oscuro, gastado
+		m.roughness = 0.92
+		m.normal_enabled = true
+		m.normal_texture = load(HANDS + "textures/glove_normal.png")
+		m.normal_scale = 0.35
 		_glove = m
 	return _glove
 
@@ -1092,6 +1096,20 @@ func run_test() -> void:
 	await w._shot("vr_gps_mano")
 	ok["gps_mano"] = g != null and g.out and g.get_parent() == ctl_l and g.visible and pk.out
 	print("VR GPS: en la mano izq.=%s visible=%s, picota sigue en la der.=%s" % [g != null and g.get_parent() == ctl_l, g != null and g.visible, pk.out])
+	# acercarlo a la cara agranda el plano; girar el mando gira el plano (rumbo del aparato, no de la cabeza)
+	ctl_l.position = Vector3(-0.1, 1.15, -0.45)
+	await w._wait(0.8)
+	var z_far: float = g.vr_zoom
+	var y_a: float = g.vr_yaw
+	ctl_l.position = Vector3(-0.03, 1.5, -0.2)
+	await w._wait(0.8)
+	var z_near: float = g.vr_zoom
+	await w._shot("vr_gps_cerca")
+	ctl_l.rotate_y(deg_to_rad(90.0))
+	await w._wait(0.8)
+	var turned_g := rad_to_deg(absf(wrapf(g.vr_yaw - y_a, -PI, PI)))
+	ok["gps_acercar_girar"] = z_near > z_far + 0.6 and absf(turned_g - 90.0) < 15.0
+	print("VR GPS: zoom lejos x%.2f, cerca x%.2f; girar el mando 90 grados gira el plano %.0f grados" % [z_far, z_near, turned_g])
 	await _press("l_trigger_click")
 	await _press("r_by_button")
 	ctl_l.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(60.0)), Vector3(-0.2, 1.08, -0.32))

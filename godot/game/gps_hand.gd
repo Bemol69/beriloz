@@ -38,6 +38,9 @@ const VP_SIZE := Vector2i(480, 580)  # 48 x 58 mm a 10 px/mm
 const VR_BASIS := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 var vr_hand: Node3D = null
 var vr_xf := Transform3D(VR_BASIS, Vector3(0, 0.0, -0.07))
+var vr_yaw := 0.0                    # rumbo del aparato (no de la cabeza): girar el mando gira el plano
+var vr_zoom := 1.0                   # acercarlo a la cara agranda el plano (1 .. 2,2)
+var vr_dist := 0.5
 
 
 func setup(w, c: Camera3D) -> void:
@@ -94,6 +97,8 @@ func setup(w, c: Camera3D) -> void:
 	glow.light_cull_mask = 0xFFFFF & ~2        # ilumina el entorno, no el propio aparato (lo quemaba)
 	glow.light_specular = 0.2
 	glow.position = Vector3(0, 0.03, 0.06)
+	if vr_hand != null:
+		glow.light_cull_mask = 0xFFFFF & ~2 & ~4   # tampoco la mano con guante (capa 4, vr.gd): a 5 cm la dejaba celeste
 	add_child(glow)
 	# relleno suave solo para el aparato (la lampara del casco no lo ilumina, como a la picota)
 	var fill := OmniLight3D.new()
@@ -165,6 +170,7 @@ func _process(d: float) -> void:
 		# en el casco la mano real hace todo: solo aparece (crece desde el puno) y se esconde
 		var kk := k * k * (3.0 - 2.0 * k)
 		transform = vr_xf.scaled_local(Vector3.ONE * maxf(0.01, kk))
+		_vr_read(d)
 		_tick_screen(d, p, kk)
 		return
 	# inercia: el aparato se atrasa un poco cuando uno gira la cabeza y se mece al caminar
@@ -203,6 +209,23 @@ func _process(d: float) -> void:
 	position = position.lerp(pos, f)
 	quaternion = quaternion.slerp(want.get_rotation_quaternion(), f)
 	_tick_screen(d, p, ke)
+
+
+## VR: el aparato es un objeto en la mano. Su rumbo sale de hacia donde apunta (sirve tenerlo parado frente a
+## la cara o acostado con la pantalla hacia arriba): al girar el mando gira el plano, como una brujula de verdad.
+## Mientras mas cerca de los ojos, mas zoom; la pantalla tambien sube un poco de brillo.
+func _vr_read(d: float) -> void:
+	var b := global_basis.orthonormalized()
+	var f := b.y - b.z                              # parte de arriba + hacia afuera de la pantalla
+	f.y = 0.0
+	if f.length() > 0.05:
+		var want := atan2(-f.x, -f.z)
+		vr_yaw = lerp_angle(vr_yaw, want, 1.0 - exp(-d * 12.0))
+	var eye: Vector3 = world.vr.cam.global_position
+	vr_dist = global_position.distance_to(eye)
+	var z := remap(clampf(vr_dist, 0.18, 0.45), 0.45, 0.18, 1.0, 2.2)
+	vr_zoom = lerpf(vr_zoom, z, 1.0 - exp(-d * 6.0))
+	near_k = clampf(remap(vr_dist, 0.45, 0.22, 0.0, 1.0), 0.0, 1.0)
 
 
 ## Pantalla viva, luz propia, bateria y migas (igual en el PC y en el casco).
@@ -270,7 +293,7 @@ func _draw_screen() -> void:
 	_txt(Vector2(bx - 54, 30), "%d%%" % int(batt * 100), 20, AMB, false)
 	scr.draw_line(Vector2(10, 44), Vector2(W - 10, 44), AMB_D, 2.0)
 	# ---- cabecera: rumbo y cota
-	var yaw: float = p.yaw
+	var yaw: float = p.yaw if vr_hand == null else vr_yaw
 	var hdg := fposmod(rad_to_deg(-yaw), 360.0)          # 0 = norte (-Z), sentido horario
 	var dirs := ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
 	var card: String = dirs[int(round(hdg / 45.0)) % 8]
@@ -297,7 +320,7 @@ func _draw_screen() -> void:
 	var mr := Rect2(10, 128, W - 20, 286)
 	scr.draw_rect(mr, Color(0.02, 0.02, 0.02))
 	var c := mr.get_center() + Vector2(0, 40)
-	var s := 9.0                                         # px por metro
+	var s := 9.0 * (vr_zoom if vr_hand != null else 1.0)   # px por metro (en VR: zoom al acercarlo)
 	var fw := Vector2(-sin(yaw), -cos(yaw))              # adelante en (x, z)
 	var rt := Vector2(cos(yaw), -sin(yaw))
 	var pp := Vector2(p.global_position.x, p.global_position.z)
@@ -363,6 +386,8 @@ func _draw_screen() -> void:
 	scr.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -15), c + Vector2(10, 11), c + Vector2(0, 5), c + Vector2(-10, 11)]), Color(1, 1, 1))
 	# escala
 	_txt(Vector2(mr.position.x + 10, mr.end.y - 12), "10 m", 18, AMB)
+	if vr_hand != null and vr_zoom > 1.15:
+		_txt(Vector2(mr.end.x - 90, mr.position.y + 24), "ZOOM x%.1f" % vr_zoom, 17, AMB_D, false)
 	scr.draw_line(Vector2(mr.position.x + 54, mr.end.y - 17), Vector2(mr.position.x + 54 + 10 * s, mr.end.y - 17), AMB, 3.0)
 	_txt(Vector2(mr.end.x - 160, mr.end.y - 12), "X %05.1f Z %05.1f" % [p.global_position.x, p.global_position.z], 17, AMB_D, false)
 	if z2:

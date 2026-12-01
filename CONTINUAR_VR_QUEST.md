@@ -30,6 +30,11 @@ con el Quest 3.
   (en menús: volver) · stick = giro de 30° · **stick abajo = agacharse/pararse** · clic stick = picota también
 - **Picota**: va en la mano derecha y **golpea con el movimiento real del brazo** (punta a más de 1,7 m/s que cruza
   roca o muro = golpe, con vibración). Con el gatillo y nada enfocado da un golpe corto de muñeca (jugar sentado).
+- **Picota con la mano**: mientras más fuerte el golpe, más daño (con todo el brazo, > 4 m/s, vale por dos); al cortar
+  el aire suena el silbido; lo suelto (cajas, tarros) sale empujado hacia donde iba la picota.
+- **GPS como objeto real**: el rumbo del plano sale de hacia dónde apunta el aparato (girar el mando gira el plano,
+  como una brújula); acercarlo a la cara hace zoom (x1 a 45 cm hasta x2,2 a 18 cm, con "ZOOM" en pantalla).
+- Guante: material propio gris oscuro mate en la capa 4; la luz de la pantalla del GPS no lo ilumina (lo dejaba celeste).
 - Picota y GPS se pueden llevar a la vez (una en cada mano).
 - **Agacharse**: de verdad (altura del casco) o con el stick derecho hacia abajo.
 - **Mochila**: stick der. elige · A usa · X combina · stick izq. a los lados cambia de bolsillo · Y cierra.
@@ -51,7 +56,7 @@ con el Quest 3.
 godot --path godot --windowed --resolution 1280x720 res://game/game.tscn -- --autotest --vr
 ```
 
-Último resultado: `VR RESULTADO: OK (18/18)` (también con `--rendering-method mobile`). Antes: 11/11 (rig, caminar 1,9 m/s, giro 30°, cuerpo sigue cabeza, rayo+gatillo abre panel,
+Último resultado: `VR RESULTADO: OK (19/19)` (también con `--rendering-method mobile`). Antes: 11/11 (rig, caminar 1,9 m/s, giro 30°, cuerpo sigue cabeza, rayo+gatillo abre panel,
 clave 2071 con stick+A, grip toma la mochila, Y abre/cierra, grip toma el casco, X lámpara, bajo el andamio:
 de pie se queda en z=-17,64, agachado pasa a z=-13,48 y se para de nuevo; nuevos el 01-12 tarde: stick der. abajo
 agacha, correr 1,9 → 4,6 m/s, picota en la mano der. pega en el muro con el brazo, GPS en la mano izq. junto con la

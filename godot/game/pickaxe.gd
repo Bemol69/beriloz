@@ -36,6 +36,8 @@ var tip_local := Vector3(0, 0.3, -0.12)
 var prev_tip := Vector3.ZERO
 var tip_ok := false
 var hit_cd := 0.0
+var whoosh_cd := 0.0
+var tip_vel := Vector3.ZERO
 
 
 func setup(w, c: Camera3D) -> void:
@@ -155,6 +157,7 @@ func _process(d: float) -> void:
 ## sentado; el golpe de verdad es mover el brazo.
 func _vr_process(d: float) -> void:
 	hit_cd = maxf(0.0, hit_cd - d)
+	whoosh_cd = maxf(0.0, whoosh_cd - d)
 	var shown: bool = out and world.ui_mode == "" and world.hiding == null and not world.dead
 	visible = shown
 	if not shown:
@@ -184,12 +187,22 @@ func _vr_process(d: float) -> void:
 	transform = base
 	# golpe fisico: la punta recorre un tramo este cuadro; si va rapido y cruza roca o un mueble, pega ahi
 	var tip: Vector3 = global_transform * tip_local
-	if tip_ok and hit_cd <= 0.0 and d > 0.0:
-		var sp := tip.distance_to(prev_tip) / d
-		if sp > VR_MIN_SPEED:
-			var dir := (tip - prev_tip).normalized()
-			if _impact_ray(prev_tip - dir * 0.03, tip + dir * 0.05, clampf(sp / 4.0, 0.5, 1.2)):
+	if tip_ok and d > 0.0:
+		tip_vel = (tip - prev_tip) / d
+		var sp := tip_vel.length()
+		var dir := tip_vel / maxf(sp, 0.001)
+		var hit_now := false
+		if hit_cd <= 0.0 and sp > VR_MIN_SPEED:
+			# mas fuerte el golpe, mas dano: un golpe con todo el brazo (> 4 m/s) vale por dos
+			hit_now = _impact_ray(prev_tip - dir * 0.03, tip + dir * 0.05, clampf(sp / 4.0, 0.5, 1.4))
+			if hit_now:
 				hit_cd = 0.35
+				whoosh_cd = 0.5
+		# silbido de la cabeza de acero cortando el aire: se oye que el brazo mueve la picota
+		if not hit_now and sp > 3.2 and whoosh_cd <= 0.0:
+			whoosh_cd = 0.45
+			world.play3d("swing", tip, -10.0 + minf(6.0, (sp - 3.2) * 2.0), randf_range(0.95, 1.12))
+			world.vr._buzz(world.vr.ctl_r, 0.12, 0.03)
 	prev_tip = tip
 	tip_ok = true
 
@@ -217,13 +230,16 @@ func _impact_ray(from: Vector3, to: Vector3, power := 1.0) -> bool:
 	_dust(pos, hit["normal"], 14)
 	world.player.shake(0.12)
 	if col is Node and (col as Node).has_meta("inter") and String((col as Node).get_meta("inter").get("kind", "")) == "rock":
-		_hit_rock(col as RigidBody3D, pos)
+		_hit_rock(col as RigidBody3D, pos, 2 if power >= 1.0 and vr_hand != null else 1)
+	elif col is RigidBody3D and vr_hand != null:
+		# lo suelto (cajas, tarros) sale empujado hacia donde iba la picota
+		(col as RigidBody3D).apply_impulse(tip_vel.limit_length(6.0) * 0.6 * power, pos - (col as RigidBody3D).global_position)
 	return true
 
 
-func _hit_rock(rb: RigidBody3D, pos: Vector3) -> void:
+func _hit_rock(rb: RigidBody3D, pos: Vector3, dmg := 1) -> void:
 	var data: Dictionary = rb.get_meta("inter")
-	data["hp"] = int(data["hp"]) - 1
+	data["hp"] = int(data["hp"]) - dmg
 	var mi: MeshInstance3D = rb.get_meta("mesh")
 	if int(data["hp"]) > 0:
 		# se agrieta: se achica un poco, tiembla y suelta esquirlas
