@@ -47,6 +47,7 @@ var fade_mat: StandardMaterial3D
 var sim := {}                            # prueba sin casco: "l_stick"/"r_stick" Vector2, "r_trigger_click" bool...
 var prev := {}
 var stand_h := 1.62                      # altura de los ojos de pie (se aprende con el uso)
+var calib_t := 2.0                       # primeros segundos de juego: se mide la altura de pie (o sentado)
 var head_h := 1.62
 var wall_k := 0.0                        # la cabeza metida en una pared: se oscurece la vista
 var turn_ready := true
@@ -70,11 +71,7 @@ func setup(w) -> void:
 		var vp := get_viewport()
 		vp.use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		# el visor marca el ritmo (72/90 Hz): la fisica va al mismo paso para que caminar no tirite
-		var hz := 72.0
-		if xr is OpenXRInterface:
-			hz = maxf((xr as OpenXRInterface).display_refresh_rate, 60.0)
-		Engine.physics_ticks_per_second = int(round(hz))
+		_sync_hz()
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		vp.msaa_3d = Viewport.MSAA_2X
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
@@ -85,7 +82,8 @@ func setup(w) -> void:
 			ox.session_visible.connect(_lost_focus)
 			ox.session_stopping.connect(_lost_focus)
 			ox.session_focussed.connect(_got_focus)
-			ox.pose_recentered.connect(func(): XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true))
+			ox.session_begun.connect(_sync_hz)
+			ox.pose_recentered.connect(_recenter)
 	_build_rig()
 	_build_hands()
 	_build_laser()
@@ -126,7 +124,7 @@ func _controller(tracker: String, pose: StringName) -> XRController3D:
 	var c := XRController3D.new()
 	c.tracker = tracker
 	c.pose = pose
-	c.show_when_tracked = false
+	c.show_when_tracked = live           # con casco: si el mando pierde seguimiento la mano se oculta (no queda en el piso)
 	origin.add_child(c)
 	return c
 
@@ -268,6 +266,8 @@ func _patch_world() -> void:
 	u.drop_rect.material = null
 	u.drop_rect.color = Color(0, 0, 0, 0)
 	u.fade_r.self_modulate.a = 0.0             # el fundido a negro lo hace la esfera del casco
+	if world.get("hurt_r") != null:
+		world.hurt_r.self_modulate.a = 0.0     # el velo rojo tambien (ver _update_fade)
 	if world.mask_vp != null:
 		world.mask_vp.queue_free()
 		world.mask_vp = null
@@ -440,8 +440,11 @@ func head_low(now_crouched: bool) -> bool:
 ## Antes de moverse: el cuerpo sigue a la cabeza cuando uno camina por la pieza real (escala de habitacion).
 func pre_move(d: float) -> void:
 	head_h = cam.position.y
-	if head_h > 0.9:
-		stand_h = clampf(maxf(stand_h - d * 0.004, head_h), 1.2, 2.05)
+	if calib_t > 0.0 and world.mode == "play" and head_h > 0.6:
+		calib_t -= d
+		stand_h = clampf(head_h, 0.9, 2.05)          # quien juega sentado no queda "agachado" para siempre
+	elif head_h > 0.6:
+		stand_h = clampf(maxf(stand_h - d * 0.01, head_h), 0.9, 2.05)
 	var hp: Vector3 = origin.transform * cam.position
 	var off := Vector3(hp.x, 0.0, hp.z)
 	if off.length() > 0.01 and world.hiding == null and not world.riding:
@@ -583,6 +586,8 @@ func _update_carried(d: float) -> void:
 func _process(d: float) -> void:
 	if not cam.current:
 		cam.current = true            # la intro y algunas escenas usan otra camara: con casco solo vale la del casco
+	if hmd_paused:
+		return                        # menu de Meta abierto o casco sacado: los botones no tocan el juego
 	_poll_input(d)
 	_update_panel(d)
 	_update_fade(d)
@@ -619,8 +624,14 @@ func _update_fade(d: float) -> void:
 	if world.mode in ["intro", "menu"]:
 		a = 1.0
 	a = maxf(a, wall_k)
-	fade_mat.albedo_color.a = a
-	fade.visible = a > 0.003
+	var col := Color(0, 0, 0, a)
+	# golpe del monstruo / dano: el velo rojo de la pantalla del PC se hace en la esfera del casco
+	var hr = world.get("hurt_r")
+	if hr != null and is_instance_valid(hr) and (hr as ColorRect).color.a > a:
+		var hc: Color = (hr as ColorRect).color
+		col = Color(hc.r, hc.g, hc.b, hc.a)
+	fade_mat.albedo_color = col
+	fade.visible = col.a > 0.003
 
 
 func _update_hands() -> void:
@@ -644,6 +655,26 @@ func _update_laser() -> void:
 	dot.global_position = _ray_hit
 
 
+## El visor marca el ritmo (72/90/120 Hz): la fisica va al mismo paso para que caminar no tirite. Antes de que
+## empiece la sesion OpenXR la frecuencia viene en 0, por eso se vuelve a leer al comenzar.
+func _sync_hz() -> void:
+	var hz := 72.0
+	if xr is OpenXRInterface:
+		var r: float = (xr as OpenXRInterface).display_refresh_rate
+		if r >= 60.0:
+			hz = r
+	Engine.physics_ticks_per_second = int(round(hz))
+
+
+## Vista centrada: la cabeza queda en el origen mirando hacia donde mira el cuerpo, y se vuelve a medir la
+## altura de pie (sirve tambien para jugar sentado).
+var _centered := false
+func _recenter() -> void:
+	XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
+	origin.position = Vector3.ZERO
+	calib_t = 2.0
+
+
 func _lost_focus() -> void:
 	if not get_tree().paused:
 		hmd_paused = true
@@ -651,6 +682,9 @@ func _lost_focus() -> void:
 
 
 func _got_focus() -> void:
+	if not _centered:
+		_centered = true
+		_recenter.call_deferred()
 	if hmd_paused:
 		hmd_paused = false
 		get_tree().paused = false
@@ -839,6 +873,18 @@ func run_test() -> void:
 	ok["agacharse"] = z_stand < cor.DAMAGE_Z - 0.5 and crouched and z_low > cor.DAMAGE_Z + 1.2 and not player.crouched
 	print("VR agacharse: de pie llega a z=%.2f (tope %.2f), agachado=%s pasa a z=%.2f, de pie otra vez=%s" % [z_stand, cor.DAMAGE_Z - 0.5, crouched, z_low, not player.crouched])
 	await w._shot("vr_pasillo_lampara")
+	# 7. jugar sentado: los ojos a 1,15 m al recentrar no deben dejarlo agachado
+	player.global_position = Vector3(10.3, 0.1, -12.0)
+	cam.position = Vector3(0, 1.15, 0)
+	calib_t = 2.0
+	await w._wait(2.5)
+	var seated_ok: bool = not player.crouched
+	cam.position = Vector3(0, 0.8, 0)
+	await w._wait(0.4)
+	ok["sentado"] = seated_ok and player.crouched
+	print("VR sentado: altura aprendida=%.2f, sentado derecho agachado=%s, inclinado agachado=%s" % [stand_h, not seated_ok, player.crouched])
+	cam.position = Vector3(0, 1.62, 0)
+	calib_t = 2.0
 	var bad := []
 	for k in ok:
 		if not ok[k]:

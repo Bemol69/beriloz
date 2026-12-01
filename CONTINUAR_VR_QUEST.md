@@ -48,6 +48,21 @@ de pie se queda en z=-17,64, agachado pasa a z=-13,48 y se para de nuevo). Captu
   connection` (sandbox); en la terminal normal funciona.
 - Hay que tener `godot/android/build` (lo instala el script desde `android_source.zip`).
 
+## Arreglos para el Quest (segunda pasada, 01-12)
+
+- La prueba `--vr` corre también con `--rendering-method mobile` (el renderer del Quest): 12/12, sin errores de
+  script ni de shaders. Solo avisa que niebla volumétrica, SSIL, SSR, SSAO y autoexposición no existen en Mobile.
+- La física se sincroniza con la frecuencia real del visor al empezar la sesión (antes podía quedar en 60 Hz con
+  el visor a 72 Hz → tirones al caminar).
+- Al tomar foco la primera vez se centra la vista (la cabeza mira hacia donde mira el cuerpo) y se mide la altura;
+  lo mismo al recentrar con el botón de Meta.
+- Jugar sentado: los primeros 2 s de juego se mide la altura de los ojos; sentado derecho no queda agachado,
+  inclinándose sí (probado en `--vr`, caso "sentado").
+- Manos ocultas cuando el mando pierde seguimiento (antes quedaban en el piso).
+- Con el menú de Meta abierto o el casco sacado, el juego se pausa y los botones no mandan teclas.
+- El velo rojo de daño (`hurt_r`) se hace en la esfera del casco, no como un rectángulo en el panel.
+- `--pasillo` de escritorio sigue igual (clave, mochila, lámpara, andamio).
+
 ## Pendiente / lo que falta
 
 1. **Probarlo en el Quest 3**: orientación del guante (rotación −60° de la pose grip, como XR Tools), altura del
@@ -57,9 +72,12 @@ de pie se queda en z=-17,64, agachado pasa a z=-13,48 y se para de nuevo). Captu
    clave y los avisos `[E]` muestran botones del mando.
 3. El **prólogo** se ve como texto flotante sobre negro (no la cámara cinemática). El **tablero del menú
    principal** se salta en VR (no hay ajustes de volumen fuera de la pausa).
-4. La **zona 2** y la mina -640 no se revisaron en VR (otras CanvasLayer de `world.gd`, p. ej. la UI de la
+4. **Picota y GPS** (`pickaxe.gd`, `gps_hand.gd`) se cuelgan de la cámara (`setup(w, cam: Camera3D)`): en VR
+   quedan pegados a la vista y la picota apunta con la cabeza. Para hacerlo bien: colgarlos de `vr.hand_r` /
+   `vr.ctl_l` y que el rayo de picar salga del mando.
+5. La **zona 2** y la mina -640 no se revisaron en VR (otras CanvasLayer de `world.gd`, p. ej. la UI de la
    zona 2 y el contorno de objetos, no se ven en el casco; el contorno está desactivado en VR).
-5. Agarre: la mano cierra, vibra y el objeto queda medio segundo en el guante y "se guarda"; no hay física de
+6. Agarre: la mano cierra, vibra y el objeto queda medio segundo en el guante y "se guarda"; no hay física de
    objetos en la mano (no se pueden soltar ni lanzar).
-6. Sin viñeta de comodidad al caminar; giro solo por golpes de 30°.
-7. Hacer commit (autor Bemol69 noreply + Co-Authored-By) y subir a GitHub; el APK no va al repo (`Exportado/` ignorado).
+7. Sin viñeta de comodidad al caminar; giro solo por golpes de 30°.
+8. Commits hechos con autor Bemol69 noreply + Co-Authored-By; falta `git push`. El APK no va al repo (`Exportado/` ignorado).
