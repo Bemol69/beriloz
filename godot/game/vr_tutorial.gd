@@ -113,6 +113,7 @@ func setup(v) -> void:
 	add_child(quad)
 	snd = AudioStreamPlayer.new()
 	snd.volume_db = -8.0
+	snd.bus = "SFX"                     # respeta el volumen de Sonidos del menu
 	add_child(snd)
 	var Sfx = load("res://game/sfx.gd")
 	s_in = Sfx.tut_in()
@@ -281,6 +282,7 @@ func _play(s: AudioStream, db: float, pitch := 1.0) -> void:
 	p.stream = s
 	p.volume_db = db
 	p.pitch_scale = pitch
+	p.bus = "SFX"
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(p)
 	p.play()

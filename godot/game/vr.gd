@@ -604,6 +604,11 @@ func pre_move(d: float) -> void:
 		travel.y = 0.0
 		origin.position -= player.global_basis.inverse() * travel
 		hp = origin.transform * cam.position
+		# caminar de verdad por la pieza tambien suena: cuenta para las pisadas a ritmo de paso
+		# (el vaiven natural de la cabeza va muy lento y no alcanza el umbral)
+		var sp := travel.length() / maxf(d, 0.001)
+		if sp > 0.35 and sp < 3.0 and not player.crouched:
+			player.step_acc += travel.length()
 	# cabeza metida en la roca o en un mueble: la vista se va a negro en vez de mostrar el interior
 	var stuck := Vector2(hp.x, hp.z).length()
 	wall_k = move_toward(wall_k, smoothstep(0.12, 0.3, stuck), d * 4.0)
@@ -883,7 +888,10 @@ func _recenter() -> void:
 	calib_t = 2.0
 
 
+## Menu de Meta abierto o casco sacado: el juego se congela y el audio se apaga entero (los sonidos que no
+## dependen de la pausa, como el tutorial o un eco con cola, no deben seguir sonando en el visor quitado).
 func _lost_focus() -> void:
+	AudioServer.set_bus_mute(0, true)
 	if not get_tree().paused:
 		hmd_paused = true
 		get_tree().paused = true
@@ -893,6 +901,7 @@ func _got_focus() -> void:
 	if not _centered:
 		_centered = true
 		_recenter.call_deferred()
+	AudioServer.set_bus_mute(0, false)
 	if hmd_paused:
 		hmd_paused = false
 		get_tree().paused = false
@@ -1399,6 +1408,35 @@ func run_test() -> void:
 	var e: Environment = w.env
 	ok["rendimiento"] = shadowed <= SHADOW_LIGHTS and e != null and not e.ssil_enabled and not e.ssr_enabled and not e.volumetric_fog_enabled and e.fog_enabled
 	print("VR rendimiento: luces con sombra=%d de %d, ssil=%s ssr=%s niebla vol.=%s niebla simple=%s" % [shadowed, lights.size(), e.ssil_enabled, e.ssr_enabled, e.volumetric_fog_enabled, e.fog_enabled])
+	# 14. audio: pasos al caminar de verdad por la pieza (y no con el vaiven de la cabeza quieta), todo mudo con el
+	# casco sacado o el menu de Meta, y musica/tutorial en los buses que controla el menu de volumen
+	await w._wait(0.3)
+	var room_steps := 0
+	for dir in [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		var st0: int = w.steps_n
+		for i in 100:
+			cam.position += dir * 0.018
+			await get_tree().physics_frame
+		room_steps = w.steps_n - st0
+		if room_steps >= 1:
+			break
+	var st1: int = w.steps_n
+	var hp0 := cam.position
+	for i in 90:
+		cam.position = hp0 + Vector3(sin(i * 0.5), 0.0, cos(i * 0.37)) * 0.006
+		await get_tree().physics_frame
+	var idle_steps: int = w.steps_n - st1
+	_centered = true
+	_lost_focus()
+	var muted := AudioServer.is_bus_mute(0) and get_tree().paused
+	_got_focus()
+	var unmuted := not AudioServer.is_bus_mute(0) and not get_tree().paused
+	w.on_monster_state("PERSIGUE")
+	var chase_bus: String = String(w.chase_mus.bus) if w.chase_mus != null else ""
+	w.on_monster_state("PIERDE")
+	var tut_bus := String(tut.snd.bus)
+	ok["audio"] = room_steps >= 1 and idle_steps == 0 and muted and unmuted and chase_bus == "Musica" and tut_bus == "SFX"
+	print("VR audio: pasos caminando en la pieza=%d quieto=%d mudo_sin_casco=%s vuelve=%s persecucion=%s tutorial=%s" % [room_steps, idle_steps, muted, unmuted, chase_bus, tut_bus])
 	var bad := []
 	for k in ok:
 		if not ok[k]:

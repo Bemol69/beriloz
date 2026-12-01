@@ -5313,7 +5313,7 @@ func on_monster_state(s: String) -> void:
 		if chase_mus.stream is AudioStreamWAV:
 			(chase_mus.stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
 			(chase_mus.stream as AudioStreamWAV).loop_end = (chase_mus.stream as AudioStreamWAV).data.size() / 2
-		chase_mus.bus = "Master"
+		chase_mus.bus = "Musica"           # respeta el volumen de Musica del menu
 		chase_mus.volume_db = -60.0
 		add_child(chase_mus)
 	if on and not chase_on:
