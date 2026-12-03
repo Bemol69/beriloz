@@ -14,6 +14,9 @@ if (-not (Test-Path (Join-Path $build "build.gradle"))) {
 }
 New-Item -ItemType Directory -Force (Join-Path $raiz "Exportado") | Out-Null
 Set-Location $raiz
+# (03-12) se probo shader_baker: con Android en 4.7.2 la exportacion quedaba colgada al final y no agregaba nada
+# (el APK salia del mismo tamano). Se volvio a la exportacion headless; los ubershaders de Godot ya evitan los
+# tirones de compilar shaders en el juego.
 & $godot --headless --path godot --export-debug "Meta Quest 3" ../Exportado/Beriloz_Quest3.apk
 Write-Host "Salida: $LASTEXITCODE"
 Get-Item (Join-Path $raiz "Exportado\Beriloz_Quest3.apk") | Select-Object Length, LastWriteTime
