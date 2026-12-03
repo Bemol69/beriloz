@@ -187,6 +187,33 @@ que tirita, no es 360.
   empezar y después `node_added` (`_register`, `_process_pending`).
 - Pruebas: `--vr` 23/23 (nuevo "gatillo_limpio" y correr con clic al centro).
 
+## Reestructuración VR por etapas (03-12) — diagnóstico del Quest real
+
+Reporte del usuario: tarda una barbaridad en cargar; mirando al frente bien pero al girar la cabeza se ve negro;
+el menú "fijo"; el GPS no salía; el mando izquierdo NO funciona (juega solo con el derecho).
+Diagnóstico (medido en el PC con `TIEMPO ...` en el log): el juego construye todos los niveles por código al
+arrancar: 18 s en el PC (mina -640 ~10 s, sala+pasillo ~5-8 s, modelos ~2,5 s); en el Quest mucho más. El negro
+al girar y el menú fijo son el síntoma de muy pocos fps / congelones (el Quest reproyecta el último cuadro).
+
+**Etapa 1 (hecha, commit b32edcb):**
+- `world.vr_slice` (casco real o `--vrsala`): no se construye la roca ni los objetos del -640 (`level.build`);
+  la versión VR llega hasta la sala y el pasillo. Carga en el PC: 18 s → 12-17 s (varía con la carga del PC).
+- `shader_baker/enabled=true` en el preset del Quest; `tools/exportar_quest.ps1` exporta SIN `--headless`
+  (con `--headless` Godot quedaba colgado al terminar y no precompilaba).
+- Modo un mando (derecho) por defecto en el casco (`_load_cfg`), se puede cambiar en Ajustes/pausa.
+- Medidor de fps en la muñeca derecha (`_build_fps_meter`): fps del último segundo y peor cuadro en ms.
+- Tiempos por paso en el log (`TIEMPO base.*`, `TIEMPO pasillo.*`). Lo más lento: `base._sector_d` (~3,5 s),
+  `base._shell`, `pasillo._floor_props`, `base._sector_a`, `pasillo._shell`.
+
+**Etapas siguientes (plan acordado):**
+1. Probar en el Quest por USB con `adb` (ya instalado en este PC): leer fps reales (`adb logcat -s VrApi`).
+2. Niveles horneados: construir en el PC y guardar como escenas/recursos (.scn/.res) para que el Quest solo
+   cargue (meta < 10 s). Ojo: base.gd/corridor.gd guardan referencias a nodos (puertas, luces, robots, teclado).
+3. Carpeta VR propia (escena de entrada VR separada del juego de PC), controles solo mando derecho estilo Metro
+   Awakening (botones que se presionan con el dedo, agarrar con grip, mochila por encima del hombro), menú como
+   panel en la sala, partir en la sala.
+4. Ordenar archivos: scripts VR en su carpeta, sacar modelos duplicados/no usados, export solo de lo usado.
+
 ## Pendiente / lo que falta
 
 1. **Probarlo en el Quest 3**: orientación del guante (rotación −60° de la pose grip, como XR Tools), altura del
