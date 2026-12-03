@@ -91,26 +91,25 @@ func build(lv) -> void:
 	obra = load("res://game/obra.gd").new(self)
 	M["shot"] = obra.M["shot"]
 	M["rock"] = obra.M["rock"]
-	_shell()
-	_sector_a()
-	_sector_b()
-	_sector_c()
-	_sector_d()
-	_services()
-	_exit_and_pique()
-	_sounds()
-	_robots()
-	_details()
+	var tb := Time.get_ticks_msec()
+	var tq := tb
+	for step in [_shell, _sector_a, _sector_b, _sector_c, _sector_d, _services, _exit_and_pique, _sounds, _robots, _details]:
+		step.call()
+		print("TIEMPO base.%s %d ms" % [step.get_method(), Time.get_ticks_msec() - tq])
+		tq = Time.get_ticks_msec()
+	print("TIEMPO base: sala (sectores, robots, detalles) %d ms" % (Time.get_ticks_msec() - tb)); tb = Time.get_ticks_msec()
 	# pasillo de acceso (donde empieza el juego): se abre en el muro norte a la derecha de las chaquetas
 	corridor = load("res://game/corridor.gd").new()
 	add_child(corridor)
 	corridor.build(self)
+	print("TIEMPO base: pasillo de acceso %d ms" % (Time.get_ticks_msec() - tb)); tb = Time.get_ticks_msec()
 	level.sign_standoff = 0.0
 	# (30-11) instalaciones de la sala segun el proyecto (obra_zona1.gd) y cierre de las mallas barridas
 	load("res://game/obra_zona1.gd").new().build(obra, self)
 	_tray_cables_all()
 	obra.flush()
 	obra.flush_links()
+	print("TIEMPO base: instalaciones (obra) %d ms" % (Time.get_ticks_msec() - tb)); tb = Time.get_ticks_msec()
 	# (25-11) ningun perno detras de un cartel, la pizarra o un tablero: la punta de la barra los atravesaba y la
 	# planchuela quedaba en el mismo plano que el respaldo (parpadeaba)
 	var block: Array = bolt_block.duplicate()

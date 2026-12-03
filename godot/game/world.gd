@@ -197,6 +197,7 @@ var search_t := 0.0
 var search_node: Node = null
 var intro_t := 0.0
 var intro_cam: Camera3D
+var vr_slice := false             # (03-12) VR por etapas: solo la sala y el pasillo (sin el -640 todavia)
 var streams := {}
 var rev: AudioEffectReverb
 var dl: AudioEffectDelay
@@ -255,9 +256,13 @@ func _ready() -> void:
 			_cool_light.call_deferred(n))
 	_make_audio()
 	_make_env()
+	var oxr0 := XRServer.find_interface("OpenXR")
+	vr_slice = ((oxr0 != null and oxr0.is_initialized()) and not auto) or "--vrsala" in args
+	var t_build := Time.get_ticks_msec()
 	level = load("res://game/level.gd").new()
 	add_child(level)
 	level.build(self)
+	print("TIEMPO nivel construido en %d ms (desde el arranque del motor: %d ms)" % [Time.get_ticks_msec() - t_build, Time.get_ticks_msec()])
 	_mount_signs_later()
 	_optimize_later()
 	outline = ShaderMaterial.new()

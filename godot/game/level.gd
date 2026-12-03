@@ -515,6 +515,7 @@ func _flat(col: Color, rough := 0.8, emit := 0.0) -> StandardMaterial3D:
 
 func build(w) -> void:
 	world = w
+	var tt0 := Time.get_ticks_msec()
 	rng.seed = 640
 	for n in [na, nb, nc, nd]:
 		n.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -529,6 +530,7 @@ func build(w) -> void:
 	else:
 		_layout()
 	_fields()
+	print("TIEMPO nivel: trazado %d ms" % (Time.get_ticks_msec() - tt0)); tt0 = Time.get_ticks_msec()
 	mats = {
 		"rock": _mat("rock", 0.28, 0.92), "ground": _mat("ground", 0.33, 0.95), "concrete": _mat("concrete", 0.33, 0.85), "mud": _mat("mud", 0.4, 0.35),
 		"rust": _mat("rust", 0.8, 0.6, 0.5), "wood": _mat("wood", 0.9, 0.85),
@@ -546,7 +548,10 @@ func build(w) -> void:
 		st[k].begin(Mesh.PRIMITIVE_TRIANGLES)
 	var h := CELL * 0.5
 	var n := SUB + 1
-	for c in open_cells:
+	# (03-12) version VR por etapas: parte en la sala y el pasillo; la roca y los objetos del -640 (10 de los 18 s
+	# de carga en el PC, mucho mas en el Quest) no se construyen hasta que el juego VR llegue a la mina
+	var slice: bool = world != null and world.get("vr_slice") == true
+	for c: Vector2i in ([] if slice else open_cells):
 		var tt: String = g[c.y][c.x]
 		if tt == "k":
 			continue
@@ -599,7 +604,9 @@ func build(w) -> void:
 		shape.backface_collision = true
 		cs.shape = shape
 		body.add_child(cs)
+	print("TIEMPO nivel: roca de la mina %d ms" % (Time.get_ticks_msec() - tt0)); tt0 = Time.get_ticks_msec()
 	props = load("res://game/props.gd").new()
+	print("TIEMPO nivel: props (modelos) %d ms" % (Time.get_ticks_msec() - tt0)); tt0 = Time.get_ticks_msec()
 	mats["steel"] = props.mats["M_steel"]
 	mats["dark"] = props.mats["M_steel_dark"]
 	mats["yellow"] = props.mats["M_sodio"]
@@ -607,13 +614,16 @@ func build(w) -> void:
 	mats["white"] = props.mats["M_plastic_white"]
 	mats["wood_old"] = props.mats["M_wood_old"]
 	old_paint = props.textured("rust", Color(0.75, 0.82, 0.85), 0.7, 0.4, 1.4)
-	_props_mine()
+	if not slice:
+		_props_mine()
 	_flush_batches()
+	print("TIEMPO nivel: objetos de la mina %d ms" % (Time.get_ticks_msec() - tt0)); tt0 = Time.get_ticks_msec()
 	if zone == 1:
 		base = load("res://game/base.gd").new()
 		add_child(base)
 		base.build(self)
 		robots = base.robots
+	print("TIEMPO nivel: base (sala, pasillo, -640) %d ms" % (Time.get_ticks_msec() - tt0)); tt0 = Time.get_ticks_msec()
 	# gotas que caen del techo en las zonas humedas (coinciden con el sonido de goteo)
 	for gp in _drip_spots():
 		var top := surf(gp.x * CELL + 0.4, gp.y * CELL - 0.3, 1.0)

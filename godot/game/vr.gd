@@ -113,6 +113,7 @@ func setup(w) -> void:
 			ox.pose_recentered.connect(_recenter)
 	_build_rig()
 	_build_hands()
+	_build_fps_meter()
 	_build_laser()
 	_build_panel()
 	_build_fade()
@@ -853,9 +854,16 @@ func set_one_hand(on: bool, save := true) -> void:
 		cf.save(CFG)
 
 
+## (03-12) En el casco el modo de un solo mando (el derecho) es el de fabrica: el mando izquierdo del jugador no
+## funciona. Se puede cambiar en Ajustes o en la pausa y queda guardado.
 func _load_cfg() -> void:
+	if not live:
+		return
+	var on := true
 	var cf := ConfigFile.new()
-	if live and cf.load(CFG) == OK and bool(cf.get_value("vr", "una_mano", false)):
+	if cf.load(CFG) == OK:
+		on = bool(cf.get_value("vr", "una_mano", true))
+	if on:
 		set_one_hand.call_deferred(true, false)
 
 
@@ -1182,7 +1190,50 @@ func _update_carried(d: float) -> void:
 
 
 # ------------------------------------------------------------------ cada cuadro
+## (03-12) Medidor de fps en la muñeca derecha (para medir en el casco real): fps del ultimo segundo y el peor
+## cuadro. Verde si va a 72, amarillo bajo 60, rojo bajo 45.
+var fps_label: Label3D
+var _fps_t := 0.0
+var _fps_frames := 0
+var _fps_worst := 0.0
+
+
+func _build_fps_meter() -> void:
+	fps_label = Label3D.new()
+	fps_label.name = "MedidorFPS"
+	fps_label.font_size = 28
+	fps_label.pixel_size = 0.0006
+	fps_label.outline_size = 6
+	fps_label.no_depth_test = true
+	fps_label.render_priority = 40
+	fps_label.fixed_size = false
+	fps_label.text = "-- FPS"
+	ctl_r.add_child(fps_label)
+	# sobre el dorso de la muñeca, mirando hacia uno cuando se gira la mano para verla
+	fps_label.position = Vector3(0.0, 0.035, 0.09)
+	fps_label.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+
+
+func _update_fps_meter(d: float) -> void:
+	if fps_label == null:
+		return
+	_fps_t += d
+	_fps_frames += 1
+	_fps_worst = maxf(_fps_worst, d)
+	if _fps_t < 1.0:
+		return
+	var fps := _fps_frames / _fps_t
+	fps_label.text = "%d FPS
+peor %d ms" % [roundi(fps), roundi(_fps_worst * 1000.0)]
+	fps_label.modulate = Color(0.5, 1.0, 0.55) if fps >= 68.0 else (Color(1.0, 0.85, 0.3) if fps >= 45.0 else Color(1.0, 0.35, 0.3))
+	print("VR FPS %.1f peor_cuadro=%.0f ms" % [fps, _fps_worst * 1000.0])
+	_fps_t = 0.0
+	_fps_frames = 0
+	_fps_worst = 0.0
+
+
 func _process(d: float) -> void:
+	_update_fps_meter(d)
 	if not cam.current and review_cam == null:
 		cam.current = true            # la intro y algunas escenas usan otra camara: con casco solo vale la del casco
 	if hmd_paused:
@@ -2339,7 +2390,7 @@ func _boot_probe() -> void:
 		await get_tree().create_timer(0.25).timeout
 		var s := (Time.get_ticks_msec() - t0) / 1000.0
 		var fa: float = fade_mat.albedo_color.a if fade.visible else 0.0
-		if s > 1.0 and fa > 0.95 and w.mode != "fading":
+		if s > 1.0 and fa > 0.95 and w.mode != "fading" and w.ui.get_node_or_null("SplashBemol") == null and pressed_start:
 			black_t += 0.25
 			if black_t > 6.0:
 				errs.append("%.0f s: negro mas de 6 s (modo=%s)" % [s, w.mode])

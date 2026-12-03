@@ -90,22 +90,12 @@ func build(base) -> void:
 	var so_prev: float = level.sign_standoff
 	level.sign_standoff = 0.1          # los muros llevan malla: los letreros van sobre ella, en escuadras
 	b.obra.ceil_fn.append(_ceil_at)
-	_shell()
-	_vestibule()
-	_room()
-	_services()
-	_access_control()
-	_service_bay()
-	_damage()
-	_south_stretch()
-	_curtain()
-	_atmosphere()
-	_guard()
-	_tray_cables()
-	_swap_mesh()
-	_floor_grime()
-	_floor_props()
-	_merge_flush()
+	var tq := Time.get_ticks_msec()
+	for step in [_shell, _vestibule, _room, _services, _access_control, _service_bay, _damage, _south_stretch, _curtain,
+			_atmosphere, _guard, _tray_cables, _swap_mesh, _floor_grime, _floor_props, _merge_flush]:
+		step.call()
+		print("TIEMPO pasillo.%s %d ms" % [step.get_method(), Time.get_ticks_msec() - tq])
+		tq = Time.get_ticks_msec()
 	level.sign_standoff = so_prev
 
 
